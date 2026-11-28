@@ -59,20 +59,24 @@ export function PortfolioContent() {
               <a className="button" href="#projects">
                 Explore my work <span aria-hidden="true">&nbsp;↘</span>
               </a>
-              <span className="button button-muted">
-                Download CV · coming soon
-              </span>
+              <a
+                className="button"
+                download="Rebecca-Scribante-CV.pdf"
+                href="/projects/Rebecca_Scribante_CV_Final.pdf"
+              >
+                Download CV <span aria-hidden="true">&nbsp;↓</span>
+              </a>
             </div>
           </ScrollReveal>
           <ScrollReveal className="hero-photo-reveal" delay={0.12}>
             <Image
               alt="Rebecca Scribante"
               className="hero-photo"
-              height={400}
+              height={1200}
               priority
               sizes="(max-width: 860px) 80vw, (max-width: 1200px) 36vw, 28vw"
-              src="/profile-photo.png"
-              width={400}
+              src="/profile-photo.webp"
+              width={1200}
             />
           </ScrollReveal>
         </div>

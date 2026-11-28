@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
+import Image from "next/image";
 import { portfolio } from "@/data/portfolio";
 
 export function PortfolioSidebar() {
@@ -37,6 +38,19 @@ export function PortfolioSidebar() {
   return (
     <aside className="sidebar">
       <div className="sidebar-content">
+        <picture className="sidebar-wave-equation">
+          <source
+            media="(prefers-reduced-motion: reduce)"
+            srcSet="/projects/wave-equation-still.png"
+          />
+          <Image
+            alt=""
+            height={322}
+            src="/projects/wave-equation-transparent.webp"
+            unoptimized
+            width={540}
+          />
+        </picture>
         <a aria-label="Back to the top" href="#top">
           <h1 className="sidebar-name">{portfolio.name}</h1>
         </a>

@@ -62,7 +62,10 @@ export const portfolio = {
         src: "/projects/thermal-energy-storage.jpg",
         alt: "Stratified water storage tank alongside a transient response plot.",
       },
-      report: true,
+      report: {
+        href: "/projects/ENERGY_STORAGE__def%20(2)_250609_095530.pdf",
+        label: "Download report PDF",
+      },
     },
     {
       id: "solar-thermal",
@@ -116,7 +119,10 @@ export const portfolio = {
         src: "/projects/electromagnetic-transients.jpg",
         alt: "Transmission-line equivalent circuit and MATLAB versus Simulink response plot.",
       },
-      report: true,
+      report: {
+        href: "/projects/ReportTemplate_4__260223_002359.pdf",
+        label: "Download report PDF",
+      },
     },
     {
       id: "wind-turbine",
@@ -129,7 +135,7 @@ export const portfolio = {
         alt: "Wind-turbine rotor and blade profile showing aerodynamic and structural design.",
       },
       report: {
-        href: "/projects/wind-turbine-design-report.pdf",
+        href: "/projects/Master_Thesis_Template__PoliTo_%20(4).pdf",
         label: "Download report PDF",
       },
     },
