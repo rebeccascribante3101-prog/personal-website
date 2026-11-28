@@ -72,23 +72,81 @@ a:focus-visible {
   opacity: 0.2;
 }
 
-.streamline-background path {
-  fill: none;
-  stroke: var(--accent);
-  stroke-dasharray: 110 24;
-  stroke-linecap: round;
-  stroke-opacity: 0.62;
-  stroke-width: 1.25;
-  vector-effect: non-scaling-stroke;
-  animation: streamline-flow 18s linear infinite;
+.streamline-field {
+  transform: translateX(-90px);
 }
 
-.streamline-background path:nth-child(even) {
+.streamline-track,
+.streamline-particle {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.streamline-track {
+  stroke: var(--accent);
+  stroke-opacity: 0.58;
+  stroke-width: 1.15;
+  marker-end: url("#streamline-arrow");
+}
+
+.streamline-particle {
+  stroke: #e6f1ff;
+  stroke-dasharray: 8 56;
+  stroke-linecap: round;
+  stroke-opacity: 0.88;
+  stroke-width: 1.8;
+  animation: streamline-flow 14s linear infinite;
+}
+
+.streamline-secondary .streamline-track {
   stroke: var(--foreground);
-  stroke-dasharray: 132 32;
-  stroke-opacity: 0.48;
-  animation-duration: 24s;
+  stroke-opacity: 0.42;
+}
+
+.streamline-secondary .streamline-particle {
+  animation-duration: 17s;
   animation-direction: reverse;
+}
+
+.streamline-vortex .streamline-track {
+  stroke: var(--accent);
+  stroke-opacity: 0.74;
+  stroke-width: 1.35;
+}
+
+.streamline-vortex .streamline-particle {
+  stroke: #b7fff0;
+  stroke-dasharray: 9 30;
+  stroke-width: 2;
+  animation-duration: 9s;
+}
+
+.streamline-arrowhead {
+  fill: var(--accent);
+  opacity: 0.72;
+}
+
+.streamline-cylinder {
+  fill: var(--background);
+  stroke: var(--accent);
+  stroke-opacity: 0.72;
+  stroke-width: 1.6;
+  vector-effect: non-scaling-stroke;
+}
+
+.streamline-cylinder-hatch {
+  fill: url("#streamline-cylinder-hatch");
+  opacity: 0.48;
+}
+
+.streamline-cylinder-hatch-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-opacity: 0.58;
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
 }
 
 @keyframes streamline-flow {
@@ -877,6 +935,10 @@ a:focus-visible {
     opacity: 0.16;
   }
 
+  .streamline-field {
+    transform: none;
+  }
+
   .sidebar-wave-equation {
     top: -0.7rem;
     right: 0;
@@ -935,7 +997,7 @@ a:focus-visible {
     will-change: auto;
   }
 
-  .streamline-background path {
+  .streamline-background .streamline-particle {
     animation: none;
   }
 
