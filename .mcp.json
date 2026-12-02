@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "portfolioImageTools": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["tools/image-mcp-server/server.js"],
+      "tools": ["generate_image", "edit_image", "save_image", "list_images"]
+    }
+  }
+}
