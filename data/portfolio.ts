@@ -104,6 +104,7 @@ export const portfolio = {
         src: "/projects/iran-renewable-potential.jpg",
         alt: "Map of Iran showing candidate sites for solar and wind energy.",
       },
+      animation: "/projects/iran-renewable-energy-animation.html",
       link: {
         label: "View repository on GitHub",
         href: "https://github.com/morteezzaa/iran-renewable-system-analysis",
@@ -119,6 +120,7 @@ export const portfolio = {
         src: "/projects/electromagnetic-transients.jpg",
         alt: "Transmission-line equivalent circuit and MATLAB versus Simulink response plot.",
       },
+      animation: "/projects/distributed-transmission-line-animation.html",
       report: {
         href: "/projects/ReportTemplate_4__260223_002359.pdf",
         label: "Download report PDF",
@@ -134,6 +136,7 @@ export const portfolio = {
         src: "/projects/wind-turbine-design.jpg",
         alt: "Wind-turbine rotor and blade profile showing aerodynamic and structural design.",
       },
+      animation: "/projects/wind-turbine-aerodynamics-animation.html",
       report: {
         href: "/projects/Master_Thesis_Template__PoliTo_%20(4).pdf",
         label: "Download report PDF",
@@ -164,6 +167,7 @@ export const portfolio = {
         src: "/projects/battery-rul-estimation.jpg",
         alt: "Lithium-ion battery ageing data and an LSTM forecast of state of health and remaining useful life.",
       },
+      animation: "/projects/battery-soh-rul-animation.html",
       link: {
         label: "View repository on GitHub",
         href: "https://github.com/pvmctbd/RUL-Estimation-python",

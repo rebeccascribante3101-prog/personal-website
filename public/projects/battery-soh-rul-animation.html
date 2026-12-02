@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lithium-Ion Battery SOH & RUL Prognostics (LSTM) - 3D Loop</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js (r128) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono matching the portfolio aesthetic -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-navy: #0A192F;
+            --accent-mint: #64FFDA;
+            --text-slate: #8892B0;
+            --text-white: #FFFFFF;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-navy);
+            color: var(--text-white);
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            user-select: none;
+        }
+
+        #canvas-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            outline: none;
+        }
+
+        /* Floating 3D-tracked HTML Labels */
+        .floating-label {
+            position: absolute;
+            pointer-events: none;
+            font-family: 'JetBrains Mono', monospace;
+            transform: translate(-50%, -50%);
+            transition: opacity 0.4s ease;
+            z-index: 10;
+        }
+
+        .label-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            background: rgba(10, 25, 47, 0.72);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            border: 1px solid rgba(100, 255, 218, 0.28);
+            border-radius: 6px;
+            font-size: 11px;
+            letter-spacing: 0.08em;
+            color: var(--accent-mint);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+            white-space: nowrap;
+        }
+
+        .label-sub {
+            display: block;
+            font-size: 9px;
+            color: var(--text-slate);
+            margin-top: 3px;
+            letter-spacing: 0.05em;
+            text-align: center;
+        }
+
+        .pulse-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background-color: var(--accent-mint);
+            box-shadow: 0 0 8px var(--accent-mint);
+            animation: pulseAnim 2s infinite ease-in-out;
+        }
+
+        .pulse-dot.white {
+            background-color: var(--text-white);
+            box-shadow: 0 0 8px var(--text-white);
+        }
+
+        @keyframes pulseAnim {
+            0%, 100% { opacity: 0.4; transform: scale(0.85); }
+            50% { opacity: 1; transform: scale(1.15); }
+        }
+
+        /* Subtle UI Controls */
+        .ui-controls {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            z-index: 20;
+            display: flex;
+            gap: 8px;
+        }
+
+        .ctrl-btn {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            color: var(--text-slate);
+            background: rgba(17, 34, 64, 0.65);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(136, 146, 176, 0.2);
+            border-radius: 6px;
+            padding: 7px 12px;
+            cursor: pointer;
+            transition: all 0.25s ease;
+        }
+
+        .ctrl-btn:hover {
+            color: var(--accent-mint);
+            border-color: rgba(100, 255, 218, 0.5);
+            background: rgba(100, 255, 218, 0.08);
+        }
+
+        .ui-hidden .floating-label,
+        .ui-hidden .hud-overlay {
+            opacity: 0 !important;
+        }
+
+        /* Subtle corner telemetry indicator */
+        .hud-overlay {
+            position: absolute;
+            top: 22px;
+            left: 24px;
+            font-family: 'JetBrains Mono', monospace;
+            pointer-events: none;
+            transition: opacity 0.4s ease;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body>
+
+<div id="canvas-container">
+    <!-- Subtle Top-Left Telemetry Header -->
+    <div class="hud-overlay">
+        <div class="flex items-center gap-2 text-xs tracking-widest uppercase" style="color: #64FFDA;">
+            <span>01.</span>
+            <span>NASA PCoE Aging Dataset // LSTM Prognostics</span>
+        </div>
+        <div class="mt-1 text-[11px]" style="color: #8892B0;">
+            Cycle Telemetry &rarr; Temporal Degradation &rarr; RUL Trajectory
+        </div>
+    </div>
+
+    <!-- 3D Projected Floating Labels -->
+    <div id="label-battery" class="floating-label">
+        <div class="label-tag">
+            <span class="pulse-dot"></span>
+            <span>LI-ION CELL // CYCLING</span>
+        </div>
+        <span class="label-sub" id="soh-live-readout">SOH: 84.2%</span>
+    </div>
+
+    <div id="label-lstm" class="floating-label">
+        <div class="label-tag">
+            <span class="pulse-dot"></span>
+            <span>LSTM NETWORK</span>
+        </div>
+        <span class="label-sub">TEMPORAL SEQUENCE</span>
+    </div>
+
+    <div id="label-soh" class="floating-label">
+        <div class="label-tag" style="border-color: rgba(255,255,255,0.3); color: #FFFFFF;">
+            <span class="pulse-dot white"></span>
+            <span>SOH MEASURED</span>
+        </div>
+        <span class="label-sub">HISTORICAL TREND</span>
+    </div>
+
+    <div id="label-rul" class="floating-label">
+        <div class="label-tag">
+            <span class="pulse-dot"></span>
+            <span>RUL PREDICTION</span>
+        </div>
+        <span class="label-sub" id="rul-live-readout">EST. 142 CYCLES</span>
+    </div>
+
+    <!-- Minimal Unobtrusive Controls -->
+    <div class="ui-controls">
+        <button id="btn-reset" class="ctrl-btn" title="Reset Camera View">Reset View</button>
+        <button id="btn-toggle-ui" class="ctrl-btn" title="Toggle Minimal Labels">Hide Labels</button>
+    </div>
+</div>
+
+<script>
+/**
+ * 3D Lithium-Ion Battery SOH & RUL Prognostics Visualization
+ * Tailored for Rebecca Scribante's Engineering Portfolio aesthetic.
+ * Palette:
+ * - Background Navy: #0A192F
+ * - Accent Mint/Teal: #64FFDA
+ * - Secondary Slate: #8892B0
+ * - Pure White: #FFFFFF
+ */
+
+window.onload = function () {
+    const container = document.getElementById('canvas-container');
+
+    // Color Constants
+    const COLOR_BG = 0x0A192F;
+    const COLOR_MINT = 0x64FFDA;
+    const COLOR_SLATE = 0x8892B0;
+    const COLOR_DARK_SLATE = 0x1D3557;
+    const COLOR_WHITE = 0xFFFFFF;
+
+    // Scene Setup
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(COLOR_BG);
+    scene.fog = new THREE.FogExp2(COLOR_BG, 0.032);
+
+    // Camera Setup
+    const camera = new THREE.PerspectiveCamera(
+        38,
+        container.clientWidth / container.clientHeight,
+        0.1,
+        100
+    );
+    const defaultCamPos = new THREE.Vector3(0, 2.2, 13.5);
+    camera.position.copy(defaultCamPos);
+    camera.lookAt(0, 0, 0);
+
+    // Renderer Setup
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    container.appendChild(renderer.domElement);
+
+    // Lighting Setup (Clean Studio Rim & Soft Fill)
+    const ambientLight = new THREE.AmbientLight(0x233554, 1.8);
+    scene.add(ambientLight);
+
+    const topLight = new THREE.DirectionalLight(0xFFFFFF, 1.4);
+    topLight.position.set(5, 10, 7);
+    scene.add(topLight);
+
+    const mintRimLight = new THREE.PointLight(COLOR_MINT, 2.2, 18);
+    mintRimLight.position.set(-4.5, 2, 4);
+    scene.add(mintRimLight);
+
+    const blueBackLight = new THREE.PointLight(0x3B82F6, 1.5, 20);
+    blueBackLight.position.set(4, -3, -5);
+    scene.add(blueBackLight);
+
+    // Master Group for subtle interactive rotation/parallax
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    // =========================================================================
+    // 1. BACKGROUND: ISOMETRIC WIREFRAME GRID & TOPOGRAPHIC CONTOUR WAVES
+    // =========================================================================
+    const bgGroup = new THREE.Group();
+    worldGroup.add(bgGroup);
+
+    // Subtle Isometric Base Grid (matching the top-left wireframe in the site)
+    const gridHelper = new THREE.GridHelper(24, 32, 0x1E3A5F, 0x112240);
+    gridHelper.position.set(0, -3.1, -2);
+    gridHelper.rotation.y = Math.PI / 6;
+    gridHelper.material.transparent = true;
+    gridHelper.material.opacity = 0.45;
+    bgGroup.add(gridHelper);
+
+    // Undulating Topographic Contour Lines in Background
+    const waveLines = [];
+    const numWaveLines = 11;
+    const waveSegments = 100;
+    const waveWidth = 26;
+
+    for (let i = 0; i < numWaveLines; i++) {
+        const points = [];
+        const zOffset = -5.5 - i * 0.45;
+        const yBase = -2.2 + i * 0.52;
+
+        for (let j = 0; j <= waveSegments; j++) {
+            const x = (j / waveSegments - 0.5) * waveWidth;
+            points.push(new THREE.Vector3(x, yBase, zOffset));
+        }
+
+        const geometry = new THREE.BufferGeometry().setFromPoints(points);
+        const material = new THREE.LineBasicMaterial({
+            color: i % 3 === 0 ? COLOR_MINT : COLOR_SLATE,
+            transparent: true,
+            opacity: i % 3 === 0 ? 0.16 : 0.10
+        });
+
+        const line = new THREE.Line(geometry, material);
+        line.userData = {
+            yBase: yBase,
+            zOffset: zOffset,
+            phase: i * 0.55,
+            amplitude: 0.35 + (i % 3) * 0.12
+        };
+        bgGroup.add(line);
+        waveLines.push(line);
+    }
+
+    // =========================================================================
+    // 2. CENTERPIECE: TRANSLUCENT FROSTED-GLASS LITHIUM-ION BATTERY CELL (LEFT)
+    // =========================================================================
+    const batteryGroup = new THREE.Group();
+    batteryGroup.position.set(-4.1, 0.1, 0.4);
+    batteryGroup.rotation.z = -0.14; // Sleek slight tilt
+    batteryGroup.rotation.x = 0.12;
+    worldGroup.add(batteryGroup);
+
+    // Outer Frosted Glass Casing (21700 / 18650 cylindrical cell proportions)
+    const casingGeo = new THREE.CylinderGeometry(1.05, 1.05, 3.2, 48, 1, true);
+    const casingMat = new THREE.MeshPhysicalMaterial({
+        color: 0xA8C5E5,
+        metalness: 0.05,
+        roughness: 0.22,
+        transmission: 0.72,
+        transparent: true,
+        opacity: 0.38,
+        side: THREE.DoubleSide,
+        depthWrite: false
+    });
+    const casingMesh = new THREE.Mesh(casingGeo, casingMat);
+    batteryGroup.add(casingMesh);
+
+    // Subtle Wireframe Rings on Glass Casing for Technical Precision
+    const ringGeo = new THREE.EdgesGeometry(new THREE.CylinderGeometry(1.06, 1.06, 3.2, 32));
+    const ringMat = new THREE.LineBasicMaterial({
+        color: COLOR_MINT,
+        transparent: true,
+        opacity: 0.22
+    });
+    const casingWire = new THREE.LineSegments(ringGeo, ringMat);
+    batteryGroup.add(casingWire);
+
+    // Metallic Top & Bottom Caps + Positive Terminal
+    const metalMat = new THREE.MeshStandardMaterial({
+        color: 0xCBD5E1,
+        metalness: 0.85,
+        roughness: 0.25
+    });
+
+    const topCap = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 1.06, 0.16, 48), metalMat);
+    topCap.position.y = 1.65;
+    batteryGroup.add(topCap);
+
+    const posTerminal = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.18, 32), metalMat);
+    posTerminal.position.y = 1.80;
+    batteryGroup.add(posTerminal);
+
+    const bottomCap = new THREE.Mesh(new THREE.CylinderGeometry(1.06, 1.06, 0.18, 48), metalMat);
+    bottomCap.position.y = -1.65;
+    batteryGroup.add(bottomCap);
+
+    // Internal Glowing Energy Core (Dynamic SOH level indicator)
+    const coreMaxHeight = 2.85;
+    const coreGeo = new THREE.CylinderGeometry(0.76, 0.76, coreMaxHeight, 36);
+    // Shift geometry origin to bottom so scaling Y shrinks smoothly from top down
+    coreGeo.translate(0, coreMaxHeight / 2, 0);
+
+    const coreMat = new THREE.MeshStandardMaterial({
+        color: COLOR_MINT,
+        emissive: COLOR_MINT,
+        emissiveIntensity: 0.75,
+        roughness: 0.2,
+        transparent: true,
+        opacity: 0.88
+    });
+    const energyCore = new THREE.Mesh(coreGeo, coreMat);
+    energyCore.position.y = -1.42;
+    batteryGroup.add(energyCore);
+
+    // Inner helical/segmented energy rings inside the battery
+    const coreInnerWire = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.CylinderGeometry(0.84, 0.84, 2.85, 16, 6)),
+        new THREE.LineBasicMaterial({ color: COLOR_WHITE, transparent: true, opacity: 0.18 })
+    );
+    batteryGroup.add(coreInnerWire);
+
+    // =========================================================================
+    // 3. LSTM NEURAL NETWORK ARCHITECTURE (CENTER)
+    // =========================================================================
+    const lstmGroup = new THREE.Group();
+    lstmGroup.position.set(-0.35, 0.05, 0.2);
+    worldGroup.add(lstmGroup);
+
+    // 3 Layers representing LSTM Temporal Sequence (Input -> Hidden Cell State -> Output)
+    const layerConfigs = [
+        { x: -1.45, nodes: [ {y: 1.1, z: 0.3}, {y: 0.0, z: -0.3}, {y: -1.1, z: 0.3} ] },
+        { x: 0.0,   nodes: [ {y: 1.35, z: -0.25}, {y: 0.45, z: 0.35}, {y: -0.45, z: -0.35}, {y: -1.35, z: 0.25} ] },
+        { x: 1.45,  nodes: [ {y: 0.75, z: 0.2}, {y: -0.75, z: -0.2} ] }
+    ];
+
+    const nodeMeshes = [];
+    const nodePositions = []; // Grouped by layer
+
+    const nodeGeo = new THREE.OctahedronGeometry(0.13, 1);
+    const nodeBaseMat = new THREE.MeshStandardMaterial({
+        color: COLOR_BG,
+        emissive: COLOR_MINT,
+        emissiveIntensity: 0.55,
+        roughness: 0.2,
+        metalness: 0.5
+    });
+
+    const haloGeo = new THREE.RingGeometry(0.18, 0.21, 24);
+    const haloMat = new THREE.MeshBasicMaterial({
+        color: COLOR_MINT,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0.35
+    });
+
+    layerConfigs.forEach((layer, lIdx) => {
+        const layerPts = [];
+        layer.nodes.forEach((n) => {
+            const pos = new THREE.Vector3(layer.x, n.y, n.z);
+            layerPts.push(pos);
+
+            const mesh = new THREE.Mesh(nodeGeo, nodeBaseMat.clone());
+            mesh.position.copy(pos);
+
+            const halo = new THREE.Mesh(haloGeo, haloMat);
+            mesh.add(halo);
+
+            mesh.userData = { layerIdx: lIdx, baseScale: 1 };
+            lstmGroup.add(mesh);
+            nodeMeshes.push(mesh);
+        });
+        nodePositions.push(layerPts);
+    });
+
+    // Connect LSTM Nodes + Recurrent Self-Loop Curves
+    const connectionPaths = []; // Store curves for particle traversal
+    const lineMat = new THREE.LineBasicMaterial({
+        color: COLOR_SLATE,
+        transparent: true,
+        opacity: 0.28
+    });
+
+    // Battery -> Layer 0 connections
+    const batteryOutAnchors = [
+        new THREE.Vector3(-2.7, 0.8, 0.2),
+        new THREE.Vector3(-2.7, 0.0, 0.2),
+        new THREE.Vector3(-2.7, -0.8, 0.2)
+    ];
+
+    batteryOutAnchors.forEach((bPos, idx) => {
+        const target = nodePositions[0][idx];
+        const mid = new THREE.Vector3((bPos.x + target.x) / 2, (bPos.y + target.y) / 2 + 0.15, 0.25);
+        const curve = new THREE.QuadraticBezierCurve3(bPos, mid, target);
+        const geo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(24));
+        const line = new THREE.Line(geo, lineMat);
+        lstmGroup.add(line);
+        connectionPaths.push({ curve, stage: 0 });
+    });
+
+    // Layer 0 -> Layer 1 & Layer 1 -> Layer 2 connections
+    for (let l = 0; l < nodePositions.length - 1; l++) {
+        nodePositions[l].forEach((startPos) => {
+            nodePositions[l + 1].forEach((endPos) => {
+                const pts = [startPos, endPos];
+                const geo = new THREE.BufferGeometry().setFromPoints(pts);
+                const line = new THREE.Line(geo, lineMat);
+                lstmGroup.add(line);
+
+                const curve = new THREE.LineCurve3(startPos, endPos);
+                connectionPaths.push({ curve, stage: l + 1 });
+            });
+        });
+    }
+
+    // Recurrent Memory Loop Arcs on Hidden Layer (Symbolizing LSTM Cell State)
+    nodePositions[1].forEach((pos, idx) => {
+        if (idx % 2 === 0) {
+            const loopCurve = new THREE.CubicBezierCurve3(
+                pos,
+                new THREE.Vector3(pos.x - 0.35, pos.y + 0.55, pos.z + 0.3),
+                new THREE.Vector3(pos.x + 0.35, pos.y + 0.55, pos.z + 0.3),
+                pos
+            );
+            const loopGeo = new THREE.BufferGeometry().setFromPoints(loopCurve.getPoints(28));
+            const loopLine = new THREE.Line(
+                loopGeo,
+                new THREE.LineBasicMaterial({ color: COLOR_MINT, transparent: true, opacity: 0.35 })
+            );
+            lstmGroup.add(loopLine);
+        }
+    });
+
+    // =========================================================================
+    // 4. HOLOGRAPHIC 3D PREDICTIVE CHART: SOH & RUL TRAJECTORY (RIGHT)
+    // =========================================================================
+    const chartGroup = new THREE.Group();
+    chartGroup.position.set(3.85, 0.05, 0.3);
+    chartGroup.rotation.y = -0.24; // Angled slightly toward viewer
+    worldGroup.add(chartGroup);
+
+    const chartW = 3.6;
+    const chartH = 2.6;
+
+    // Translucent Dark Glass Backing Panel
+    const panelGeo = new THREE.PlaneGeometry(chartW + 0.5, chartH + 0.5);
+    const panelMat = new THREE.MeshBasicMaterial({
+        color: 0x112240,
+        transparent: true,
+        opacity: 0.32,
+        side: THREE.DoubleSide
+    });
+    const panelMesh = new THREE.Mesh(panelGeo, panelMat);
+    panelMesh.position.z = -0.05;
+    chartGroup.add(panelMesh);
+
+    // Panel Subtle Border
+    const borderEdges = new THREE.EdgesGeometry(panelGeo);
+    const borderLine = new THREE.LineSegments(
+        borderEdges,
+        new THREE.LineBasicMaterial({ color: COLOR_MINT, transparent: true, opacity: 0.25 })
+    );
+    borderLine.position.z = -0.04;
+    chartGroup.add(borderLine);
+
+    // Chart Axes & Internal Grid Lines
+    const axesPoints = [
+        new THREE.Vector3(-chartW / 2, chartH / 2, 0),
+        new THREE.Vector3(-chartW / 2, -chartH / 2, 0),
+        new THREE.Vector3(chartW / 2, -chartH / 2, 0)
+    ];
+    const axesGeo = new THREE.BufferGeometry().setFromPoints(axesPoints);
+    const axesLine = new THREE.Line(
+        axesGeo,
+        new THREE.LineBasicMaterial({ color: COLOR_SLATE, transparent: true, opacity: 0.65 })
+    );
+    chartGroup.add(axesLine);
+
+    // Horizontal Reference Grid Lines (100% SOH, 80% Failure Threshold, 60%)
+    for (let g = 1; g <= 3; g++) {
+        const yPos = -chartH / 2 + (g / 4) * chartH;
+        const gPts = [
+            new THREE.Vector3(-chartW / 2, yPos, 0),
+            new THREE.Vector3(chartW / 2, yPos, 0)
+        ];
+        const isThreshold = (g === 2); // 70-80% EOL Threshold line
+        const gLine = new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints(gPts),
+            new THREE.LineBasicMaterial({
+                color: isThreshold ? COLOR_MINT : COLOR_SLATE,
+                transparent: true,
+                opacity: isThreshold ? 0.35 : 0.14
+            })
+        );
+        chartGroup.add(gLine);
+    }
+
+    // Generate Realistic Lithium-Ion Degradation Trajectory (SOH Historical + RUL Prediction)
+    const totalCurvePts = 120;
+    const splitIndex = 65; // Where measured SOH ends and LSTM RUL prediction begins
+
+    const sohPoints = [];
+    const rulPoints = [];
+
+    function evaluateDegradationY(t) {
+        // Non-linear capacity fade curve typical of NASA battery aging data
+        // t in [0, 1] -> y in [chartH/2 - 0.25, -chartH/2 + 0.3]
+        const drop = 0.22 * t + 0.58 * Math.pow(t, 2.3) + 0.025 * Math.sin(t * 22);
+        return (chartH / 2 - 0.22) - drop * (chartH - 0.55);
+    }
+
+    for (let i = 0; i <= splitIndex; i++) {
+        const t = i / totalCurvePts;
+        const x = -chartW / 2 + t * chartW;
+        const y = evaluateDegradationY(t);
+        sohPoints.push(new THREE.Vector3(x, y, 0.03));
+    }
+
+    for (let i = splitIndex; i <= totalCurvePts; i++) {
+        const t = i / totalCurvePts;
+        const x = -chartW / 2 + t * chartW;
+        const y = evaluateDegradationY(t);
+        rulPoints.push(new THREE.Vector3(x, y, 0.03));
+    }
+
+    // Crisp White SOH Historical Line
+    const sohGeo = new THREE.BufferGeometry().setFromPoints(sohPoints);
+    const sohMat = new THREE.LineBasicMaterial({
+        color: COLOR_WHITE,
+        linewidth: 2
+    });
+    const sohLine = new THREE.Line(sohGeo, sohMat);
+    chartGroup.add(sohLine);
+
+    // Glowing Mint-Green Dashed RUL Prediction Line
+    const rulGeo = new THREE.BufferGeometry().setFromPoints(rulPoints);
+    const rulMat = new THREE.LineDashedMaterial({
+        color: COLOR_MINT,
+        dashSize: 0.14,
+        gapSize: 0.08,
+        linewidth: 2
+    });
+    const rulLine = new THREE.Line(rulGeo, rulMat);
+    rulLine.computeLineDistances(); // Required for dashed lines in Three.js
+    chartGroup.add(rulLine);
+
+    // Confidence Interval Ribbon around RUL Prediction (Subtle Mint Shading)
+    const ribbonVertices = [];
+    for (let i = 0; i < rulPoints.length - 1; i++) {
+        const p1 = rulPoints[i];
+        const p2 = rulPoints[i + 1];
+        const spread1 = (i / rulPoints.length) * 0.24;
+        const spread2 = ((i + 1) / rulPoints.length) * 0.24;
+
+        // Triangle 1
+        ribbonVertices.push(p1.x, p1.y + spread1, 0.01);
+        ribbonVertices.push(p1.x, p1.y - spread1, 0.01);
+        ribbonVertices.push(p2.x, p2.y + spread2, 0.01);
+        // Triangle 2
+        ribbonVertices.push(p2.x, p2.y + spread2, 0.01);
+        ribbonVertices.push(p1.x, p1.y - spread1, 0.01);
+        ribbonVertices.push(p2.x, p2.y - spread2, 0.01);
+    }
+    const ribbonGeo = new THREE.BufferGeometry();
+    ribbonGeo.setAttribute('position', new THREE.Float32BufferAttribute(ribbonVertices, 3));
+    const ribbonMat = new THREE.MeshBasicMaterial({
+        color: COLOR_MINT,
+        transparent: true,
+        opacity: 0.12,
+        side: THREE.DoubleSide
+    });
+    const confidenceRibbon = new THREE.Mesh(ribbonGeo, ribbonMat);
+    chartGroup.add(confidenceRibbon);
+
+    // Glowing Cursor Marker at Prediction Frontier & End-of-Life Point
+    const markerGeo = new THREE.SphereGeometry(0.075, 16, 16);
+    const splitMarker = new THREE.Mesh(
+        markerGeo,
+        new THREE.MeshBasicMaterial({ color: COLOR_WHITE })
+    );
+    splitMarker.position.copy(sohPoints[sohPoints.length - 1]);
+    chartGroup.add(splitMarker);
+
+    const eolMarker = new THREE.Mesh(
+        markerGeo,
+        new THREE.MeshBasicMaterial({ color: COLOR_MINT })
+    );
+    eolMarker.position.copy(rulPoints[rulPoints.length - 1]);
+    chartGroup.add(eolMarker);
+
+    // Connect LSTM Output Layer to Chart Input
+    nodePositions[2].forEach((outPos) => {
+        const chartIn = new THREE.Vector3(1.85, outPos.y * 0.7, 0.25);
+        const curve = new THREE.QuadraticBezierCurve3(
+            outPos,
+            new THREE.Vector3((outPos.x + chartIn.x) / 2, outPos.y, 0.35),
+            chartIn
+        );
+        const line = new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints(curve.getPoints(20)),
+            new THREE.LineBasicMaterial({ color: COLOR_MINT, transparent: true, opacity: 0.26 })
+        );
+        lstmGroup.add(line);
+        connectionPaths.push({ curve, stage: 3 });
+    });
+
+    // =========================================================================
+    // 5. FLOWING GLOWING DATA PARTICLES (TELEMETRY STREAM)
+    // =========================================================================
+    const particleCount = 34;
+    const particles = [];
+    const pGeo = new THREE.SphereGeometry(0.045, 10, 10);
+    const pMat = new THREE.MeshBasicMaterial({ color: COLOR_MINT });
+
+    for (let i = 0; i < particleCount; i++) {
+        const pMesh = new THREE.Mesh(pGeo, pMat);
+        const pathObj = connectionPaths[i % connectionPaths.length];
+        pMesh.userData = {
+            path: pathObj.curve,
+            stage: pathObj.stage,
+            progress: Math.random(),
+            speed: 0.28 + Math.random() * 0.18
+        };
+        lstmGroup.add(pMesh);
+        particles.push(pMesh);
+    }
+
+    // =========================================================================
+    // 6. INTERACTIVITY: SMOOTH MOUSE PARALLAX & DRAG ROTATION
+    // =========================================================================
+    let targetMouseX = 0;
+    let targetMouseY = 0;
+    let currentMouseX = 0;
+    let currentMouseY = 0;
+
+    let isDragging = false;
+    let prevPointerX = 0;
+    let prevPointerY = 0;
+    let userYaw = 0;
+    let userPitch = 0;
+
+    function onPointerMove(clientX, clientY) {
+        const nx = (clientX / window.innerWidth) * 2 - 1;
+        const ny = -(clientY / window.innerHeight) * 2 + 1;
+        targetMouseX = nx;
+        targetMouseY = ny;
+
+        if (isDragging) {
+            const deltaX = clientX - prevPointerX;
+            const deltaY = clientY - prevPointerY;
+            userYaw += deltaX * 0.005;
+            userPitch += deltaY * 0.004;
+            // Clamp angles so the scene always stays well-framed
+            userYaw = Math.max(-0.55, Math.min(0.55, userYaw));
+            userPitch = Math.max(-0.3, Math.min(0.3, userPitch));
+            prevPointerX = clientX;
+            prevPointerY = clientY;
+        }
+    }
+
+    window.addEventListener('mousemove', (e) => onPointerMove(e.clientX, e.clientY));
+    window.addEventListener('mousedown', (e) => {
+        if (e.target.tagName === 'BUTTON') return;
+        isDragging = true;
+        prevPointerX = e.clientX;
+        prevPointerY = e.clientY;
+    });
+    window.addEventListener('mouseup', () => { isDragging = false; });
+
+    // Touch support
+    window.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+            isDragging = true;
+            prevPointerX = e.touches[0].clientX;
+            prevPointerY = e.touches[0].clientY;
+        }
+    }, { passive: true });
+    window.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 1) {
+            onPointerMove(e.touches[0].clientX, e.touches[0].clientY);
+        }
+    }, { passive: true });
+    window.addEventListener('touchend', () => { isDragging = false; });
+
+    // UI Buttons
+    document.getElementById('btn-reset').addEventListener('click', () => {
+        userYaw = 0;
+        userPitch = 0;
+        targetMouseX = 0;
+        targetMouseY = 0;
+    });
+
+    const toggleUiBtn = document.getElementById('btn-toggle-ui');
+    toggleUiBtn.addEventListener('click', () => {
+        container.classList.toggle('ui-hidden');
+        toggleUiBtn.textContent = container.classList.contains('ui-hidden') ? 'Show Labels' : 'Hide Labels';
+    });
+
+    // =========================================================================
+    // 7. 3D-TO-2D LABEL PROJECTION HELPER
+    // =========================================================================
+    const labelBatteryEl = document.getElementById('label-battery');
+    const labelLstmEl = document.getElementById('label-lstm');
+    const labelSohEl = document.getElementById('label-soh');
+    const labelRulEl = document.getElementById('label-rul');
+    const sohReadoutEl = document.getElementById('soh-live-readout');
+    const rulReadoutEl = document.getElementById('rul-live-readout');
+
+    const anchorBattery = new THREE.Vector3(0, -2.35, 0);
+    const anchorLstm = new THREE.Vector3(0, -2.05, 0);
+    const anchorSoh = new THREE.Vector3(-0.75, 1.65, 0);
+    const anchorRul = new THREE.Vector3(0.95, -1.65, 0);
+
+    function updateScreenLabel(element, localVec, parentObj) {
+        const worldVec = localVec.clone().applyMatrix4(parentObj.matrixWorld);
+        worldVec.project(camera);
+
+        const x = (worldVec.x * 0.5 + 0.5) * container.clientWidth;
+        const y = (-(worldVec.y * 0.5) + 0.5) * container.clientHeight;
+
+        element.style.left = `${x}px`;
+        element.style.top = `${y}px`;
+    }
+
+    // =========================================================================
+    // 8. SEAMLESS LOOP ANIMATION ENGINE (9-SECOND CYCLE)
+    // =========================================================================
+    const clock = new THREE.Clock();
+    const loopDuration = 9.0; // Seamless 9-second loop
+
+    function animate() {
+        requestAnimationFrame(animate);
+
+        const elapsed = clock.getElapsedTime();
+        const delta = clock.getDelta();
+        // Normalized seamless loop phase [0, 1)
+        const loopT = (elapsed % loopDuration) / loopDuration;
+        const twoPi = Math.PI * 2;
+
+        // 1. Smooth Camera & World Parallax
+        currentMouseX += (targetMouseX - currentMouseX) * 0.05;
+        currentMouseY += (targetMouseY - currentMouseY) * 0.05;
+
+        worldGroup.rotation.y = userYaw + currentMouseX * 0.14;
+        worldGroup.rotation.x = userPitch - currentMouseY * 0.08;
+
+        // 2. Undulate Background Topographic Waves seamlessly
+        waveLines.forEach((line) => {
+            const posAttr = line.geometry.attributes.position;
+            const { yBase, phase, amplitude } = line.userData;
+
+            for (let j = 0; j < posAttr.count; j++) {
+                const x = posAttr.getX(j);
+                const waveY = yBase +
+                    Math.sin(x * 0.35 + loopT * twoPi + phase) * amplitude +
+                    Math.cos(x * 0.18 - loopT * twoPi) * (amplitude * 0.5);
+                posAttr.setY(j, waveY);
+            }
+            posAttr.needsUpdate = true;
+        });
+
+        // 3. Battery Float, Gentle Rotation & Internal Core Pulsation
+        batteryGroup.position.y = 0.1 + Math.sin(loopT * twoPi) * 0.14;
+        batteryGroup.rotation.y = Math.sin(loopT * twoPi) * 0.25;
+
+        // Smooth cyclic SOH charge/degradation breath between 96% and 78%
+        const healthWave = 0.87 + 0.09 * Math.cos(loopT * twoPi);
+        energyCore.scale.y = healthWave;
+        coreMat.emissiveIntensity = 0.65 + 0.25 * Math.sin(loopT * twoPi * 2);
+
+        // Update live telemetry numbers smoothly
+        const displaySoh = (healthWave * 100).toFixed(1);
+        const displayRul = Math.round(95 + healthWave * 110);
+        sohReadoutEl.textContent = `SOH: ${displaySoh}%`;
+        rulReadoutEl.textContent = `RUL: ${displayRul} CYCLES`;
+
+        // 4. LSTM Particles & Sequential Layer Illumination
+        particles.forEach((p) => {
+            p.userData.progress += 0.0065 * (1 + p.userData.stage * 0.1);
+            if (p.userData.progress > 1) {
+                p.userData.progress -= 1;
+            }
+            const pt = p.userData.path.getPoint(p.userData.progress);
+            p.position.copy(pt);
+        });
+
+        // Pulse LSTM nodes sequentially across layers
+        nodeMeshes.forEach((node) => {
+            const layerPhase = loopT * twoPi * 2 - node.userData.layerIdx * 1.1;
+            const pulse = 0.5 + 0.5 * Math.sin(layerPhase);
+            node.material.emissiveIntensity = 0.35 + pulse * 0.85;
+            const s = 0.92 + pulse * 0.22;
+            node.scale.set(s, s, s);
+        });
+
+        // 5. Holographic Chart Progressive Trajectory Draw (SOH -> RUL)
+        // 0.00 -> 0.42: Draw White SOH Curve
+        // 0.42 -> 0.78: Extend Mint Dashed RUL Trajectory
+        // 0.78 -> 0.92: Hold & Pulse EOL Prediction
+        // 0.92 -> 1.00: Smooth fade reset for seamless loop
+        let sohDrawRatio = 1;
+        let rulDrawRatio = 1;
+        let chartOpacity = 1;
+
+        if (loopT < 0.42) {
+            sohDrawRatio = loopT / 0.42;
+            rulDrawRatio = 0;
+        } else if (loopT < 0.78) {
+            sohDrawRatio = 1;
+            rulDrawRatio = (loopT - 0.42) / 0.36;
+        } else if (loopT < 0.92) {
+            sohDrawRatio = 1;
+            rulDrawRatio = 1;
+        } else {
+            // Smooth fade-out at the very end of the loop before restarting
+            const fadeT = (loopT - 0.92) / 0.08;
+            chartOpacity = 1 - fadeT;
+        }
+
+        const sohCount = Math.max(2, Math.floor(sohDrawRatio * sohPoints.length));
+        sohGeo.setDrawRange(0, sohCount);
+
+        const rulCount = rulDrawRatio > 0 ? Math.max(2, Math.floor(rulDrawRatio * rulPoints.length)) : 0;
+        rulGeo.setDrawRange(0, rulCount);
+
+        sohMat.transparent = true;
+        sohMat.opacity = chartOpacity;
+        rulMat.transparent = true;
+        rulMat.opacity = chartOpacity;
+        ribbonMat.opacity = 0.13 * rulDrawRatio * chartOpacity;
+
+        // Position dynamic markers at the drawing tips
+        const currentSohTip = sohPoints[Math.min(sohCount - 1, sohPoints.length - 1)];
+        splitMarker.position.copy(currentSohTip);
+        splitMarker.visible = chartOpacity > 0.1;
+
+        if (rulCount > 1) {
+            const currentRulTip = rulPoints[Math.min(rulCount - 1, rulPoints.length - 1)];
+            eolMarker.position.copy(currentRulTip);
+            eolMarker.visible = chartOpacity > 0.1;
+            const markerPulse = 1 + 0.35 * Math.sin(elapsed * 8);
+            eolMarker.scale.set(markerPulse, markerPulse, markerPulse);
+        } else {
+            eolMarker.visible = false;
+        }
+
+        // Subtle float on Chart Group
+        chartGroup.position.y = 0.05 + Math.cos(loopT * twoPi) * 0.08;
+
+        // Update world matrices & sync floating HTML labels
+        scene.updateMatrixWorld();
+        updateScreenLabel(labelBatteryEl, anchorBattery, batteryGroup);
+        updateScreenLabel(labelLstmEl, anchorLstm, lstmGroup);
+        updateScreenLabel(labelSohEl, anchorSoh, chartGroup);
+        updateScreenLabel(labelRulEl, anchorRul, chartGroup);
+
+        renderer.render(scene, camera);
+    }
+
+    // Handle Responsive Resize
+    window.addEventListener('resize', () => {
+        if (!container) return;
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        camera.aspect = w / h;
+
+        // Adjust camera distance slightly on narrow mobile screens so everything fits
+        if (w < 640) {
+            camera.position.z = 19.5;
+        } else if (w < 1024) {
+            camera.position.z = 15.8;
+        } else {
+            camera.position.z = 13.5;
+        }
+
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+    });
+
+    // Trigger initial responsive check
+    window.dispatchEvent(new Event('resize'));
+
+    // Start Animation Loop
+    animate();
+};
+</script>
+</body>
+</html>

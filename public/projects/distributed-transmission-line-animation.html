@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EMT Distributed Transmission Line & State-Space Simulator (MATLAB vs Simulink)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js (r128) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono matching the portfolio aesthetic -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-navy: #0A192F;
+            --accent-mint: #64FFDA;
+            --text-slate: #8892B0;
+            --text-white: #FFFFFF;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-navy);
+            color: var(--text-white);
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            user-select: none;
+        }
+
+        #canvas-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            outline: none;
+        }
+
+        /* Floating 3D-tracked HTML Monospace Labels */
+        .floating-label {
+            position: absolute;
+            pointer-events: none;
+            font-family: 'JetBrains Mono', monospace;
+            transform: translate(-50%, -50%);
+            transition: opacity 0.35s ease;
+            z-index: 10;
+        }
+
+        .label-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            background: rgba(10, 25, 47, 0.78);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            border: 1px solid rgba(100, 255, 218, 0.32);
+            border-radius: 6px;
+            font-size: 11px;
+            letter-spacing: 0.08em;
+            color: var(--accent-mint);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.38);
+            white-space: nowrap;
+        }
+
+        .label-sub {
+            display: block;
+            font-size: 9px;
+            color: var(--text-slate);
+            margin-top: 3px;
+            letter-spacing: 0.05em;
+            text-align: center;
+        }
+
+        .pulse-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background-color: var(--accent-mint);
+            box-shadow: 0 0 8px var(--accent-mint);
+            animation: pulseAnim 2s infinite ease-in-out;
+        }
+
+        .pulse-dot.white {
+            background-color: var(--text-white);
+            box-shadow: 0 0 8px var(--text-white);
+        }
+
+        @keyframes pulseAnim {
+            0%, 100% { opacity: 0.4; transform: scale(0.85); }
+            50% { opacity: 1; transform: scale(1.15); }
+        }
+
+        /* Discreet Bottom-Right Controls */
+        .ui-controls {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            z-index: 20;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+
+        .ctrl-btn {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            color: var(--text-slate);
+            background: rgba(17, 34, 64, 0.72);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(136, 146, 176, 0.24);
+            border-radius: 6px;
+            padding: 7px 12px;
+            cursor: pointer;
+            transition: all 0.25s ease;
+        }
+
+        .ctrl-btn:hover {
+            color: var(--accent-mint);
+            border-color: rgba(100, 255, 218, 0.55);
+            background: rgba(100, 255, 218, 0.08);
+        }
+
+        .ctrl-btn.active {
+            color: var(--accent-mint);
+            border-color: rgba(100, 255, 218, 0.55);
+        }
+
+        .ui-hidden .floating-label,
+        .ui-hidden .hud-overlay,
+        .ui-hidden .chart-legend {
+            opacity: 0 !important;
+        }
+
+        /* Top-Left Telemetry Header */
+        .hud-overlay {
+            position: absolute;
+            top: 22px;
+            left: 24px;
+            font-family: 'JetBrains Mono', monospace;
+            pointer-events: none;
+            transition: opacity 0.35s ease;
+            z-index: 10;
+        }
+
+        /* Oscilloscope Legend Overlay */
+        .chart-legend {
+            position: absolute;
+            pointer-events: none;
+            font-family: 'JetBrains Mono', monospace;
+            transform: translate(-50%, -50%);
+            transition: opacity 0.35s ease;
+            z-index: 10;
+            display: flex;
+            gap: 10px;
+            background: rgba(10, 25, 47, 0.74);
+            backdrop-filter: blur(6px);
+            border: 1px solid rgba(136, 146, 176, 0.22);
+            border-radius: 5px;
+            padding: 4px 9px;
+            font-size: 9.5px;
+            white-space: nowrap;
+        }
+
+        .legend-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .swatch-solid {
+            width: 14px;
+            height: 2px;
+            background-color: #FFFFFF;
+        }
+
+        .swatch-dashed {
+            width: 14px;
+            height: 0;
+            border-top: 2px dashed #64FFDA;
+        }
+    </style>
+</head>
+<body>
+
+<div id="canvas-container">
+    <!-- Top-Left Telemetry Header -->
+    <div class="hud-overlay">
+        <div class="flex items-center gap-2 text-xs tracking-widest uppercase" style="color: #64FFDA;">
+            <span>03 // ELECTROMAGNETIC TRANSIENTS (EMT) SIMULATOR</span>
+        </div>
+        <div class="mt-1 text-[11px]" style="color: #8892B0;">
+            Distributed RLC Line &bull; State-Space [A, B, C, D] &bull; MATLAB vs Simulink Validation
+        </div>
+    </div>
+
+    <!-- 3D Projected Floating Labels -->
+    <div id="label-line" class="floating-label">
+        <div class="label-tag">
+            <span class="pulse-dot"></span>
+            <span>DISTRIBUTED LINE (RLC)</span>
+        </div>
+        <span class="label-sub" id="wave-readout">TRAVELING WAVE // INCIDENT</span>
+    </div>
+
+    <div id="label-statespace" class="floating-label">
+        <div class="label-tag">
+            <span class="pulse-dot"></span>
+            <span>STATE-SPACE [A,B,C,D]</span>
+        </div>
+        <span class="label-sub">x&#775; = Ax + Bu // y = Cx + Du</span>
+    </div>
+
+    <div id="label-chart" class="floating-label">
+        <div class="label-tag" style="border-color: rgba(255,255,255,0.32); color: #FFFFFF;">
+            <span class="pulse-dot white"></span>
+            <span>MATLAB vs SIMULINK</span>
+        </div>
+        <span class="label-sub" id="transient-readout">STEP TRANSIENT // RMSE &lt; 0.2%</span>
+    </div>
+
+    <!-- Oscilloscope Curve Legend -->
+    <div id="chart-legend" class="chart-legend">
+        <span class="legend-item" style="color: #FFFFFF;">
+            <span class="swatch-solid"></span>
+            <span>MATLAB STATE-SPACE</span>
+        </span>
+        <span class="legend-item" style="color: #64FFDA;">
+            <span class="swatch-dashed"></span>
+            <span>SIMULINK REF</span>
+        </span>
+    </div>
+
+    <!-- Minimal Unobtrusive Controls -->
+    <div class="ui-controls">
+        <button id="btn-view-mode" class="ctrl-btn" title="Toggle Camera View">VIEW: OVERVIEW</button>
+        <button id="btn-toggle-labels" class="ctrl-btn" title="Toggle Telemetry Labels">LABELS: ON</button>
+    </div>
+</div>
+
+<script>
+/**
+ * 3D Electromagnetic Transients (EMT) Simulator for Distributed Transmission Lines
+ * State-Space Formulation [A, B, C, D] & MATLAB vs Simulink Validation Loop
+ * Palette:
+ * - Deep Midnight Navy: #0A192F
+ * - Glowing Mint-Teal:  #64FFDA
+ * - Crisp White:        #FFFFFF
+ * - Slate Gray:         #8892B0
+ */
+
+window.onload = function () {
+    const container = document.getElementById('canvas-container');
+
+    // Color Tokens
+    const COLOR_BG = 0x0A192F;
+    const COLOR_MINT = 0x64FFDA;
+    const COLOR_SLATE = 0x8892B0;
+    const COLOR_WHITE = 0xFFFFFF;
+
+    // Scene Setup
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(COLOR_BG);
+    scene.fog = new THREE.FogExp2(COLOR_BG, 0.028);
+
+    // Camera Setup & View Presets
+    const camera = new THREE.PerspectiveCamera(
+        38,
+        container.clientWidth / container.clientHeight,
+        0.1,
+        120
+    );
+
+    const camPresets = {
+        overview: {
+            pos: new THREE.Vector3(0.0, 2.1, 14.2),
+            lookAt: new THREE.Vector3(0.0, 0.05, 0.0)
+        },
+        waveFocus: {
+            pos: new THREE.Vector3(-2.6, 1.55, 7.6),
+            lookAt: new THREE.Vector3(-2.4, 0.05, 0.2)
+        }
+    };
+
+    let currentView = 'overview';
+    const currentCamPos = camPresets.overview.pos.clone();
+    const currentLookAt = camPresets.overview.lookAt.clone();
+    camera.position.copy(currentCamPos);
+    camera.lookAt(currentLookAt);
+
+    // Renderer Setup
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    container.appendChild(renderer.domElement);
+
+    // Soft Studio Rim & Fill Lighting
+    const ambientLight = new THREE.AmbientLight(0x233554, 1.75);
+    scene.add(ambientLight);
+
+    const topLight = new THREE.DirectionalLight(0xFFFFFF, 1.35);
+    topLight.position.set(5, 11, 8);
+    scene.add(topLight);
+
+    const mintRimLight = new THREE.PointLight(COLOR_MINT, 2.3, 22);
+    mintRimLight.position.set(-4.2, 2.2, 4.2);
+    scene.add(mintRimLight);
+
+    const coolBackLight = new THREE.PointLight(0x3B82F6, 1.4, 24);
+    coolBackLight.position.set(4.5, -2.5, -5.5);
+    scene.add(coolBackLight);
+
+    // Master World Group (handles mouse parallax + drag orbit with auto-return damping)
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    // =========================================================================
+    // 1. BACKGROUND: ISOMETRIC WIREFRAME GRID FLOOR & TOPOGRAPHIC WAVES
+    // =========================================================================
+    const bgGroup = new THREE.Group();
+    worldGroup.add(bgGroup);
+
+    // Faint Isometric 3D Wireframe Grid Floor
+    const gridHelper = new THREE.GridHelper(28, 36, 0x1E3A5F, 0x112240);
+    gridHelper.position.set(0, -2.9, -1.5);
+    gridHelper.rotation.y = Math.PI / 6;
+    gridHelper.material.transparent = true;
+    gridHelper.material.opacity = 0.42;
+    bgGroup.add(gridHelper);
+
+    // Subtle Undulating Thin Teal Topographic Contour Lines
+    const waveLines = [];
+    const numWaves = 11;
+    const waveSegments = 100;
+    const waveSpan = 28;
+
+    for (let i = 0; i < numWaves; i++) {
+        const pts = [];
+        const zPos = -5.8 - i * 0.45;
+        const yBase = -2.1 + i * 0.52;
+
+        for (let j = 0; j <= waveSegments; j++) {
+            const x = (j / waveSegments - 0.5) * waveSpan;
+            pts.push(new THREE.Vector3(x, yBase, zPos));
+        }
+
+        const geo = new THREE.BufferGeometry().setFromPoints(pts);
+        const mat = new THREE.LineBasicMaterial({
+            color: i % 3 === 0 ? COLOR_MINT : COLOR_SLATE,
+            transparent: true,
+            opacity: i % 3 === 0 ? 0.16 : 0.09
+        });
+
+        const line = new THREE.Line(geo, mat);
+        line.userData = {
+            yBase,
+            phase: i * 0.58,
+            amp: 0.30 + (i % 3) * 0.11
+        };
+        bgGroup.add(line);
+        waveLines.push(line);
+    }
+
+    // Shared Glassmorphism & Metallic Materials
+    const frostedGlassMat = new THREE.MeshPhysicalMaterial({
+        color: 0xB4D0EE,
+        metalness: 0.06,
+        roughness: 0.22,
+        transmission: 0.70,
+        transparent: true,
+        opacity: 0.40,
+        side: THREE.DoubleSide,
+        depthWrite: false
+    });
+
+    const metallicTerminalMat = new THREE.MeshStandardMaterial({
+        color: 0xCBD5E1,
+        metalness: 0.82,
+        roughness: 0.25
+    });
+
+    // =========================================================================
+    // 2. LEFT SECTION: DISTRIBUTED TRANSMISSION LINE (EMT RLC SECTIONS)
+    // =========================================================================
+    const lineGroup = new THREE.Group();
+    lineGroup.position.set(-4.15, 0.1, 0.35);
+    lineGroup.rotation.y = 0.22; // Slight isometric perspective angle
+    worldGroup.add(lineGroup);
+
+    const lineLength = 3.8;
+    const halfLen = lineLength / 2;
+    const lineRadius = 0.42;
+
+    // Outer Translucent Frosted-Glass Cylindrical Conduit
+    const outerTubeGeo = new THREE.CylinderGeometry(lineRadius, lineRadius, lineLength, 36, 1, true);
+    outerTubeGeo.rotateZ(Math.PI / 2);
+    const outerTubeMesh = new THREE.Mesh(outerTubeGeo, frostedGlassMat);
+    lineGroup.add(outerTubeMesh);
+
+    // Inner Central Conductor Core Wire
+    const coreConductor = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.045, 0.045, lineLength, 16).rotateZ(Math.PI / 2),
+        new THREE.MeshStandardMaterial({
+            color: COLOR_WHITE,
+            emissive: COLOR_MINT,
+            emissiveIntensity: 0.35,
+            roughness: 0.3
+        })
+    );
+    lineGroup.add(coreConductor);
+
+    // Sending End (Left) & Receiving End Impedance Discontinuity Termination (Right)
+    const sendingTerminal = new THREE.Mesh(
+        new THREE.CylinderGeometry(lineRadius + 0.03, lineRadius + 0.03, 0.14, 32).rotateZ(Math.PI / 2),
+        metallicTerminalMat
+    );
+    sendingTerminal.position.x = -halfLen;
+    lineGroup.add(sendingTerminal);
+
+    // Receiving End Impedance Discontinuity Block (Glows on wave reflection)
+    const receivingTerminal = new THREE.Mesh(
+        new THREE.CylinderGeometry(lineRadius + 0.04, lineRadius + 0.04, 0.18, 32).rotateZ(Math.PI / 2),
+        new THREE.MeshStandardMaterial({
+            color: 0xE2E8F0,
+            emissive: COLOR_MINT,
+            emissiveIntensity: 0.25,
+            metalness: 0.75,
+            roughness: 0.22
+        })
+    );
+    receivingTerminal.position.x = halfLen;
+    lineGroup.add(receivingTerminal);
+
+    // Discontinuity Termination Ring (ZL != Z0)
+    const terminationHalo = new THREE.Mesh(
+        new THREE.TorusGeometry(lineRadius + 0.12, 0.016, 12, 36),
+        new THREE.MeshBasicMaterial({ color: COLOR_MINT, transparent: true, opacity: 0.35 })
+    );
+    terminationHalo.rotation.y = Math.PI / 2;
+    terminationHalo.position.x = halfLen;
+    lineGroup.add(terminationHalo);
+
+    // Discrete Distributed RLC Pi-Sections along the Line
+    const numRlcSections = 7;
+    const rlcNodes = [];
+
+    for (let i = 0; i < numRlcSections; i++) {
+        const frac = (i + 0.5) / numRlcSections;
+        const xPos = -halfLen + frac * lineLength;
+
+        // Circumferential RLC Section Ring
+        const sectionRing = new THREE.Mesh(
+            new THREE.TorusGeometry(lineRadius + 0.008, 0.007, 10, 32),
+            new THREE.MeshBasicMaterial({
+                color: COLOR_MINT,
+                transparent: true,
+                opacity: 0.28
+            })
+        );
+        sectionRing.rotation.y = Math.PI / 2;
+        sectionRing.position.x = xPos;
+        lineGroup.add(sectionRing);
+
+        // Shunt Capacitor / Ground Tap Stub underneath each distributed section
+        const shuntStub = new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints([
+                new THREE.Vector3(xPos, -lineRadius, 0),
+                new THREE.Vector3(xPos, -lineRadius - 0.24, 0)
+            ]),
+            new THREE.LineBasicMaterial({ color: COLOR_SLATE, transparent: true, opacity: 0.45 })
+        );
+        lineGroup.add(shuntStub);
+
+        // Shunt Capacitor Plate Pair
+        const capPlate1 = new THREE.Mesh(
+            new THREE.BoxGeometry(0.12, 0.015, 0.12),
+            new THREE.MeshBasicMaterial({ color: COLOR_MINT, transparent: true, opacity: 0.5 })
+        );
+        capPlate1.position.set(xPos, -lineRadius - 0.24, 0);
+        lineGroup.add(capPlate1);
+
+        const capPlate2 = capPlate1.clone();
+        capPlate2.position.y = -lineRadius - 0.30;
+        lineGroup.add(capPlate2);
+
+        rlcNodes.push({ x: xPos, ring: sectionRing, cap: capPlate1 });
+    }
+
+    // Traveling Electromagnetic Wave Packet (Incident & Reflected Pulse)
+    const wavePacketGroup = new THREE.Group();
+    lineGroup.add(wavePacketGroup);
+
+    // Luminous Core Energy Capsule
+    const pulseCore = new THREE.Mesh(
+        new THREE.SphereGeometry(0.24, 24, 24),
+        new THREE.MeshBasicMaterial({
+            color: COLOR_MINT,
+            transparent: true,
+            opacity: 0.95
+        })
+    );
+    pulseCore.scale.set(1.65, 0.85, 0.85);
+    wavePacketGroup.add(pulseCore);
+
+    // Soft Outer Electromagnetic Glow Envelope
+    const pulseEnvelope = new THREE.Mesh(
+        new THREE.SphereGeometry(0.38, 24, 24),
+        new THREE.MeshBasicMaterial({
+            color: COLOR_MINT,
+            transparent: true,
+            opacity: 0.28
+        })
+    );
+    pulseEnvelope.scale.set(1.85, 1.0, 1.0);
+    wavePacketGroup.add(pulseEnvelope);
+
+    // Expanding Radial Electric/Magnetic Field Rings moving with the Traveling Wave
+    const radialFieldRings = [];
+    for (let r = 0; r < 3; r++) {
+        const fRing = new THREE.Mesh(
+            new THREE.TorusGeometry(0.45, 0.011, 10, 36),
+            new THREE.MeshBasicMaterial({
+                color: COLOR_MINT,
+                transparent: true,
+                opacity: 0.7
+            })
+        );
+        fRing.rotation.y = Math.PI / 2;
+        fRing.userData = { phaseOffset: r / 3 };
+        wavePacketGroup.add(fRing);
+        radialFieldRings.push(fRing);
+    }
+
+    // =========================================================================
+    // 3. CENTER SECTION: STATE-SPACE FORMULATION [A, B, C, D] MATRICES
+    // =========================================================================
+    const stateSpaceGroup = new THREE.Group();
+    stateSpaceGroup.position.set(-0.2, 0.1, 0.25);
+    worldGroup.add(stateSpaceGroup);
+
+    // Four Aligned Translucent Frosted-Glass Cubes representing Matrices A, B, C, D
+    const matrixSpecs = [
+        { name: 'A', pos: new THREE.Vector3(-0.62,  0.62,  0.12), size: 0.76 }, // System State Matrix A
+        { name: 'B', pos: new THREE.Vector3( 0.62,  0.62, -0.12), size: 0.68 }, // Input Matrix B
+        { name: 'C', pos: new THREE.Vector3(-0.62, -0.62, -0.12), size: 0.68 }, // Output Matrix C
+        { name: 'D', pos: new THREE.Vector3( 0.62, -0.62,  0.12), size: 0.62 }  // Feedthrough Matrix D
+    ];
+
+    const matrixBlocks = [];
+
+    matrixSpecs.forEach((spec, idx) => {
+        const blockHolder = new THREE.Group();
+        blockHolder.position.copy(spec.pos);
+        blockHolder.rotation.set(0.22, -0.28, 0.06);
+        stateSpaceGroup.add(blockHolder);
+
+        const cubeGeo = new THREE.BoxGeometry(spec.size, spec.size, spec.size);
+        const cubeMesh = new THREE.Mesh(cubeGeo, frostedGlassMat);
+        blockHolder.add(cubeMesh);
+
+        // Crisp Thin Mint-Teal Wireframe Edges
+        const edgeGeo = new THREE.EdgesGeometry(cubeGeo);
+        const edgeMat = new THREE.LineBasicMaterial({
+            color: COLOR_MINT,
+            transparent: true,
+            opacity: 0.65
+        });
+        const wireCube = new THREE.LineSegments(edgeGeo, edgeMat);
+        blockHolder.add(wireCube);
+
+        // Internal Eigenvalue / State-Space Core Lattice Node
+        const innerNode = new THREE.Mesh(
+            new THREE.OctahedronGeometry(spec.size * 0.22, 0),
+            new THREE.MeshStandardMaterial({
+                color: COLOR_MINT,
+                emissive: COLOR_MINT,
+                emissiveIntensity: 0.65,
+                roughness: 0.2
+            })
+        );
+        blockHolder.add(innerNode);
+
+        blockHolder.userData = {
+            basePos: spec.pos.clone(),
+            phase: idx * 1.2,
+            edgeMat,
+            innerNode
+        };
+        matrixBlocks.push(blockHolder);
+    });
+
+    // State-Feedback Recurrent Loop Arc around Matrix A (dx/dt = Ax + Bu)
+    const feedbackArcCurve = new THREE.CubicBezierCurve3(
+        new THREE.Vector3(-0.62, 1.05, 0.12),
+        new THREE.Vector3(-1.35, 1.65, 0.35),
+        new THREE.Vector3( 0.10, 1.65, 0.35),
+        new THREE.Vector3(-0.62, 1.05, 0.12)
+    );
+    const feedbackArcLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(feedbackArcCurve.getPoints(32)),
+        new THREE.LineBasicMaterial({ color: COLOR_MINT, transparent: true, opacity: 0.38 })
+    );
+    stateSpaceGroup.add(feedbackArcLine);
+
+    // =========================================================================
+    // 3B. GLOWING DATA STREAMS (LINE -> STATE-SPACE -> VALIDATION CHART)
+    // =========================================================================
+    const dataCurves = [
+        // Line Sending/Receiving Telemetry -> State-Space B & A
+        new THREE.QuadraticBezierCurve3(
+            new THREE.Vector3(-2.15, 0.35, 0.35),
+            new THREE.Vector3(-1.55, 0.85, 0.30),
+            new THREE.Vector3(-0.95, 0.62, 0.12)
+        ),
+        new THREE.QuadraticBezierCurve3(
+            new THREE.Vector3(-2.15, -0.15, 0.35),
+            new THREE.Vector3(-1.55, -0.75, 0.20),
+            new THREE.Vector3(-0.95, -0.62, -0.12)
+        ),
+        // Internal State-Space Coupling (A <-> B, A -> C, B -> D)
+        new THREE.LineCurve3(
+            new THREE.Vector3(-0.62, 0.62, 0.12),
+            new THREE.Vector3( 0.62, 0.62, -0.12)
+        ),
+        new THREE.LineCurve3(
+            new THREE.Vector3(-0.62, 0.62, 0.12),
+            new THREE.Vector3(-0.62, -0.62, -0.12)
+        ),
+        // State-Space Output C & D -> Holographic Oscilloscope Chart
+        new THREE.QuadraticBezierCurve3(
+            new THREE.Vector3(0.95, 0.62, -0.12),
+            new THREE.Vector3(1.55, 0.80, 0.15),
+            new THREE.Vector3(2.15, 0.45, 0.30)
+        ),
+        new THREE.QuadraticBezierCurve3(
+            new THREE.Vector3(0.95, -0.62, 0.12),
+            new THREE.Vector3(1.55, -0.80, 0.25),
+            new THREE.Vector3(2.15, -0.35, 0.30)
+        )
+    ];
+
+    const streamParticles = [];
+    const pGeo = new THREE.SphereGeometry(0.042, 10, 10);
+    const pMat = new THREE.MeshBasicMaterial({ color: COLOR_MINT });
+
+    dataCurves.forEach((curve, cIdx) => {
+        const tubeLine = new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints(curve.getPoints(24)),
+            new THREE.LineBasicMaterial({
+                color: cIdx % 2 === 0 ? COLOR_MINT : COLOR_SLATE,
+                transparent: true,
+                opacity: 0.28
+            })
+        );
+        stateSpaceGroup.add(tubeLine);
+
+        // Spawn 3 glowing particles per stream curve
+        for (let k = 0; k < 3; k++) {
+            const pm = new THREE.Mesh(pGeo, pMat);
+            pm.userData = {
+                curve,
+                t: (k / 3 + cIdx * 0.17) % 1,
+                speed: 0.32
+            };
+            stateSpaceGroup.add(pm);
+            streamParticles.push(pm);
+        }
+    });
+
+    // =========================================================================
+    // 4. RIGHT SECTION: HOLOGRAPHIC VALIDATION OSCILLOSCOPE (MATLAB vs SIMULINK)
+    // =========================================================================
+    const chartGroup = new THREE.Group();
+    chartGroup.position.set(3.95, 0.1, 0.3);
+    chartGroup.rotation.y = -0.25;
+    worldGroup.add(chartGroup);
+
+    const chartW = 3.65;
+    const chartH = 2.6;
+
+    // Translucent Glass Backing Panel
+    const panelGeo = new THREE.PlaneGeometry(chartW + 0.5, chartH + 0.5);
+    const panelMesh = new THREE.Mesh(
+        panelGeo,
+        new THREE.MeshBasicMaterial({
+            color: 0x112240,
+            transparent: true,
+            opacity: 0.35,
+            side: THREE.DoubleSide
+        })
+    );
+    panelMesh.position.z = -0.05;
+    chartGroup.add(panelMesh);
+
+    const panelBorder = new THREE.LineSegments(
+        new THREE.EdgesGeometry(panelGeo),
+        new THREE.LineBasicMaterial({ color: COLOR_MINT, transparent: true, opacity: 0.25 })
+    );
+    panelBorder.position.z = -0.04;
+    chartGroup.add(panelBorder);
+
+    // Chart Axes (#8892B0 Slate Gray)
+    const axesLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(-chartW / 2, chartH / 2, 0),
+            new THREE.Vector3(-chartW / 2, -chartH / 2, 0),
+            new THREE.Vector3(chartW / 2, -chartH / 2, 0)
+        ]),
+        new THREE.LineBasicMaterial({ color: COLOR_SLATE, transparent: true, opacity: 0.72 })
+    );
+    chartGroup.add(axesLine);
+
+    // Subtle Oscilloscope Gridlines & 1.0 p.u. Steady-State Reference Line
+    const steadyStateY = 0.22;
+    for (let g = 1; g <= 3; g++) {
+        const yGrid = -chartH / 2 + (g / 4) * chartH;
+        const gLine = new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints([
+                new THREE.Vector3(-chartW / 2, yGrid, 0),
+                new THREE.Vector3(chartW / 2, yGrid, 0)
+            ]),
+            new THREE.LineBasicMaterial({
+                color: COLOR_SLATE,
+                transparent: true,
+                opacity: 0.14
+            })
+        );
+        chartGroup.add(gLine);
+    }
+
+    // Nominal 1.0 p.u. Target Voltage Reference Line
+    const nomRefLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(-chartW / 2, steadyStateY, 0.01),
+            new THREE.Vector3(chartW / 2, steadyStateY, 0.01)
+        ]),
+        new THREE.LineBasicMaterial({ color: COLOR_MINT, transparent: true, opacity: 0.24 })
+    );
+    chartGroup.add(nomRefLine);
+
+    // Generate Transient Switching Overvoltage Response with Damped High-Frequency Ringing
+    // Comparing MATLAB State-Space Model (White Solid) vs Simulink Reference (Mint-Teal Dashed)
+    const numOscPts = 220;
+    const matlabPoints = [];
+    const simulinkPoints = [];
+
+    const yZero = -chartH / 2 + 0.24;
+    const stepAmp = steadyStateY - yZero;
+
+    function evaluateTransientResponse(t, isSimulink) {
+        // t in [0, 1]; switching event occurs at t = 0.10
+        if (t < 0.10) {
+            return yZero;
+        }
+        const tau = (t - 0.10) / 0.90;
+        // Classic underdamped second-order + traveling-wave reflection harmonic ringing
+        const mainDecay = Math.exp(-4.6 * tau);
+        const omega1 = 26.0;
+        const omega2 = 54.0;
+
+        // Primary switching overshoot + secondary line-reflection ripple
+        const primaryOsc = Math.cos(omega1 * tau) + 0.18 * Math.sin(omega1 * tau);
+        const reflectionRipple = 0.22 * Math.exp(-6.2 * tau) * Math.sin(omega2 * tau);
+
+        // Tiny realistic numerical difference (<0.5%) so both overlapping curves remain legible
+        const modelOffset = isSimulink ? 0.012 * Math.exp(-5.0 * tau) * Math.sin(omega1 * tau) : 0;
+
+        const normalizedVal = 1.0 - mainDecay * primaryOsc + reflectionRipple + modelOffset;
+        return yZero + normalizedVal * stepAmp;
+    }
+
+    for (let i = 0; i <= numOscPts; i++) {
+        const t = i / numOscPts;
+        const x = -chartW / 2 + t * chartW;
+
+        const yMatlab = evaluateTransientResponse(t, false);
+        const ySimulink = evaluateTransientResponse(t, true);
+
+        matlabPoints.push(new THREE.Vector3(x, yMatlab, 0.025));
+        // Slightly forward in Z (0.045) so the dashed mint line cleanly overlays the white curve
+        simulinkPoints.push(new THREE.Vector3(x, ySimulink, 0.045));
+    }
+
+    // Crisp White Solid Curve: MATLAB State-Space
+    const matlabGeo = new THREE.BufferGeometry().setFromPoints(matlabPoints);
+    const matlabMat = new THREE.LineBasicMaterial({
+        color: COLOR_WHITE,
+        transparent: true,
+        opacity: 0.95
+    });
+    const matlabLine = new THREE.Line(matlabGeo, matlabMat);
+    chartGroup.add(matlabLine);
+
+    // Glowing Mint-Teal Dashed Curve: Simulink Reference
+    const simulinkGeo = new THREE.BufferGeometry().setFromPoints(simulinkPoints);
+    const simulinkMat = new THREE.LineDashedMaterial({
+        color: COLOR_MINT,
+        dashSize: 0.11,
+        gapSize: 0.07,
+        transparent: true,
+        opacity: 1.0
+    });
+    const simulinkLine = new THREE.Line(simulinkGeo, simulinkMat);
+    simulinkLine.computeLineDistances(); // Essential for dashed lines in Three.js
+    chartGroup.add(simulinkLine);
+
+    // Glowing Leading Edge Cursors for Both Curves
+    const whiteLeadDot = new THREE.Mesh(
+        new THREE.SphereGeometry(0.058, 14, 14),
+        new THREE.MeshBasicMaterial({ color: COLOR_WHITE })
+    );
+    chartGroup.add(whiteLeadDot);
+
+    const mintLeadDot = new THREE.Mesh(
+        new THREE.SphereGeometry(0.068, 14, 14),
+        new THREE.MeshBasicMaterial({ color: COLOR_MINT })
+    );
+    chartGroup.add(mintLeadDot);
+
+    // =========================================================================
+    // 5. INTERACTIVITY: MOUSE-DRAG ORBIT WITH SMOOTH AUTO-RETURN DAMPING
+    // =========================================================================
+    let targetMouseX = 0;
+    let targetMouseY = 0;
+    let currentMouseX = 0;
+    let currentMouseY = 0;
+
+    let isDragging = false;
+    let prevPointerX = 0;
+    let prevPointerY = 0;
+    let dragYaw = 0;
+    let dragPitch = 0;
+
+    function onPointerMove(clientX, clientY) {
+        targetMouseX = (clientX / window.innerWidth) * 2 - 1;
+        targetMouseY = -(clientY / window.innerHeight) * 2 + 1;
+
+        if (isDragging) {
+            const dx = clientX - prevPointerX;
+            const dy = clientY - prevPointerY;
+            dragYaw = Math.max(-0.65, Math.min(0.65, dragYaw + dx * 0.0055));
+            dragPitch = Math.max(-0.35, Math.min(0.35, dragPitch + dy * 0.0045));
+            prevPointerX = clientX;
+            prevPointerY = clientY;
+        }
+    }
+
+    window.addEventListener('mousemove', (e) => onPointerMove(e.clientX, e.clientY));
+    window.addEventListener('mousedown', (e) => {
+        if (e.target.tagName === 'BUTTON') return;
+        isDragging = true;
+        prevPointerX = e.clientX;
+        prevPointerY = e.clientY;
+    });
+    window.addEventListener('mouseup', () => { isDragging = false; });
+
+    // Touch support
+    window.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+            isDragging = true;
+            prevPointerX = e.touches[0].clientX;
+            prevPointerY = e.touches[0].clientY;
+        }
+    }, { passive: true });
+    window.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 1) {
+            onPointerMove(e.touches[0].clientX, e.touches[0].clientY);
+        }
+    }, { passive: true });
+    window.addEventListener('touchend', () => { isDragging = false; });
+
+    // Camera View Toggle Button ("VIEW: OVERVIEW" / "VIEW: WAVE FOCUS")
+    const btnViewMode = document.getElementById('btn-view-mode');
+    btnViewMode.addEventListener('click', () => {
+        currentView = currentView === 'overview' ? 'waveFocus' : 'overview';
+        btnViewMode.textContent = currentView === 'overview' ? 'VIEW: OVERVIEW' : 'VIEW: WAVE FOCUS';
+        btnViewMode.classList.toggle('active', currentView === 'waveFocus');
+        dragYaw = 0;
+        dragPitch = 0;
+    });
+
+    // Labels Toggle Button ("LABELS: ON" / "LABELS: OFF")
+    const btnToggleLabels = document.getElementById('btn-toggle-labels');
+    btnToggleLabels.addEventListener('click', () => {
+        container.classList.toggle('ui-hidden');
+        const isHidden = container.classList.contains('ui-hidden');
+        btnToggleLabels.textContent = isHidden ? 'LABELS: OFF' : 'LABELS: ON';
+    });
+
+    // =========================================================================
+    // 6. 3D-TO-2D FLOATING LABEL PROJECTION
+    // =========================================================================
+    const labelLineEl = document.getElementById('label-line');
+    const labelStateSpaceEl = document.getElementById('label-statespace');
+    const labelChartEl = document.getElementById('label-chart');
+    const chartLegendEl = document.getElementById('chart-legend');
+    const waveReadoutEl = document.getElementById('wave-readout');
+
+    const anchorLine = new THREE.Vector3(0, -1.35, 0);
+    const anchorStateSpace = new THREE.Vector3(0, -1.65, 0);
+    const anchorChart = new THREE.Vector3(0, -1.75, 0);
+    const anchorLegend = new THREE.Vector3(0, 1.62, 0);
+
+    function syncLabel(el, localVec, parentObj) {
+        const worldPos = localVec.clone().applyMatrix4(parentObj.matrixWorld);
+        worldPos.project(camera);
+        const x = (worldPos.x * 0.5 + 0.5) * container.clientWidth;
+        const y = (-(worldPos.y * 0.5) + 0.5) * container.clientHeight;
+        el.style.left = `${x}px`;
+        el.style.top = `${y}px`;
+    }
+
+    // =========================================================================
+    // 7. SEAMLESS 9-SECOND 60FPS ANIMATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+    const loopDuration = 9.0; // Seamless 9-second loop
+
+    function animate() {
+        requestAnimationFrame(animate);
+
+        const elapsed = clock.getElapsedTime();
+        const loopT = (elapsed % loopDuration) / loopDuration; // [0, 1)
+        const twoPi = Math.PI * 2;
+
+        // 1. Smooth Camera Preset Interpolation + Auto-Return Drag Damping
+        const preset = camPresets[currentView];
+        const responsiveZScale = container.clientWidth < 640 ? 1.45 : (container.clientWidth < 1024 ? 1.18 : 1.0);
+        const desiredPos = preset.pos.clone();
+        desiredPos.z *= responsiveZScale;
+
+        currentCamPos.lerp(desiredPos, 0.06);
+        currentLookAt.lerp(preset.lookAt, 0.06);
+        camera.position.copy(currentCamPos);
+        camera.lookAt(currentLookAt);
+
+        // Smooth auto-return damping when user releases mouse drag
+        if (!isDragging) {
+            dragYaw *= 0.94;
+            dragPitch *= 0.94;
+        }
+
+        currentMouseX += (targetMouseX - currentMouseX) * 0.05;
+        currentMouseY += (targetMouseY - currentMouseY) * 0.05;
+
+        worldGroup.rotation.y = dragYaw + currentMouseX * 0.13;
+        worldGroup.rotation.x = dragPitch - currentMouseY * 0.07;
+
+        // 2. Undulate Topographic Contour Waves Seamlessly
+        waveLines.forEach((line) => {
+            const posAttr = line.geometry.attributes.position;
+            const { yBase, phase, amp } = line.userData;
+            for (let j = 0; j < posAttr.count; j++) {
+                const x = posAttr.getX(j);
+                const wy = yBase +
+                    Math.sin(x * 0.34 + loopT * twoPi + phase) * amp +
+                    Math.cos(x * 0.17 - loopT * twoPi) * (amp * 0.45);
+                posAttr.setY(j, wy);
+            }
+            posAttr.needsUpdate = true;
+        });
+
+        // 3. Distributed Line Traveling Wave Propagation & Impedance Reflection
+        // Two wave cycles per 9-second loop for continuous dynamic visual flow
+        const waveCycle = (loopT * 2) % 1;
+        let waveX = -halfLen;
+        let waveIntensity = 1.0;
+
+        if (waveCycle < 0.56) {
+            // Incident wave traveling from Sending End (-halfLen) to Receiving End (+halfLen)
+            const u = waveCycle / 0.56;
+            waveX = -halfLen + u * lineLength;
+            waveIntensity = 1.0;
+            waveReadoutEl.textContent = 'WAVE // INCIDENT (+Z0)';
+        } else {
+            // Reflected wave propagating back from Impedance Discontinuity (+halfLen -> -halfLen)
+            const u = (waveCycle - 0.56) / 0.44;
+            waveX = halfLen - u * lineLength;
+            waveIntensity = 0.58 * (1 - 0.35 * u); // Attenuated reflection coefficient
+            waveReadoutEl.textContent = 'WAVE // REFLECTED (ΓL)';
+        }
+
+        wavePacketGroup.position.x = waveX;
+        pulseCore.scale.set(1.65 * waveIntensity, 0.85 * waveIntensity, 0.85 * waveIntensity);
+        pulseEnvelope.scale.set(1.85 * waveIntensity, 1.0 * waveIntensity, 1.0 * waveIntensity);
+        pulseCore.material.opacity = 0.45 + 0.5 * waveIntensity;
+        pulseEnvelope.material.opacity = 0.14 + 0.18 * waveIntensity;
+
+        // Flash receiving-end impedance discontinuity upon wave impact (around waveCycle = 0.56)
+        const impactDist = Math.abs(waveCycle - 0.56);
+        const impactGlow = impactDist < 0.08 ? (1 - impactDist / 0.08) : 0;
+        receivingTerminal.material.emissiveIntensity = 0.25 + impactGlow * 1.4;
+        terminationHalo.scale.setScalar(1 + impactGlow * 0.35);
+        terminationHalo.material.opacity = 0.32 + impactGlow * 0.65;
+
+        // Expanding radial EM field rings around the traveling packet
+        radialFieldRings.forEach((ring) => {
+            const rPhase = (elapsed * 1.4 + ring.userData.phaseOffset) % 1;
+            const scaleVal = (0.55 + rPhase * 1.25) * (0.75 + 0.25 * waveIntensity);
+            ring.scale.setScalar(scaleVal);
+            ring.material.opacity = (1 - rPhase) * 0.72 * waveIntensity;
+        });
+
+        // Illuminate discrete RLC Pi-section rings & shunt capacitors as wave passes
+        rlcNodes.forEach((node) => {
+            const dist = Math.abs(waveX - node.x);
+            const proximity = Math.max(0, 1 - dist / 0.65);
+            node.ring.material.opacity = 0.26 + proximity * 0.72 * waveIntensity;
+            node.ring.scale.setScalar(1 + proximity * 0.14);
+            node.cap.material.opacity = 0.42 + proximity * 0.55 * waveIntensity;
+        });
+
+        // 4. State-Space [A, B, C, D] Matrix Blocks & Data Streams
+        matrixBlocks.forEach((block) => {
+            const { basePos, phase, edgeMat, innerNode } = block.userData;
+            block.position.y = basePos.y + Math.sin(loopT * twoPi + phase) * 0.07;
+            block.rotation.y = -0.28 + Math.sin(loopT * twoPi + phase) * 0.08;
+            const pulse = 0.5 + 0.5 * Math.sin(loopT * twoPi * 2 + phase);
+            edgeMat.opacity = 0.45 + pulse * 0.45;
+            innerNode.material.emissiveIntensity = 0.45 + pulse * 0.75;
+            innerNode.rotation.y = elapsed * 0.8 + phase;
+        });
+
+        streamParticles.forEach((pm) => {
+            pm.userData.t += 0.007;
+            if (pm.userData.t > 1) pm.userData.t -= 1;
+            const pt = pm.userData.curve.getPoint(pm.userData.t);
+            pm.position.copy(pt);
+        });
+
+        // 5. Holographic Oscilloscope Simultaneous Trace (MATLAB vs Simulink)
+        // 0.00 -> 0.80: Both curves trace simultaneously across the time axis
+        // 0.80 -> 0.92: Hold complete validation comparison
+        // 0.92 -> 1.00: Smooth fade out for seamless loop restart
+        let drawRatio = 1;
+        let chartOpacity = 1;
+
+        if (loopT < 0.80) {
+            drawRatio = loopT / 0.80;
+        } else if (loopT < 0.92) {
+            drawRatio = 1;
+        } else {
+            chartOpacity = 1 - (loopT - 0.92) / 0.08;
+        }
+
+        const count = Math.max(2, Math.floor(drawRatio * matlabPoints.length));
+        matlabGeo.setDrawRange(0, count);
+        simulinkGeo.setDrawRange(0, count);
+
+        matlabMat.opacity = 0.95 * chartOpacity;
+        simulinkMat.opacity = 1.0 * chartOpacity;
+
+        // Position Leading Cursors on Both Overlapping Curves
+        const idx = Math.min(count - 1, matlabPoints.length - 1);
+        whiteLeadDot.position.copy(matlabPoints[idx]);
+        mintLeadDot.position.copy(simulinkPoints[idx]);
+
+        whiteLeadDot.visible = chartOpacity > 0.1;
+        mintLeadDot.visible = chartOpacity > 0.1;
+
+        const cursorPulse = 1 + 0.28 * Math.sin(elapsed * 9);
+        mintLeadDot.scale.setScalar(cursorPulse);
+
+        // Gentle synchronized vertical float
+        lineGroup.position.y = 0.1 + Math.sin(loopT * twoPi) * 0.06;
+        chartGroup.position.y = 0.1 + Math.cos(loopT * twoPi) * 0.06;
+
+        // Sync 3D-Projected Labels & Legend
+        scene.updateMatrixWorld();
+        syncLabel(labelLineEl, anchorLine, lineGroup);
+        syncLabel(labelStateSpaceEl, anchorStateSpace, stateSpaceGroup);
+        syncLabel(labelChartEl, anchorChart, chartGroup);
+        syncLabel(chartLegendEl, anchorLegend, chartGroup);
+
+        renderer.render(scene, camera);
+    }
+
+    // Handle Responsive Window Resize
+    window.addEventListener('resize', () => {
+        if (!container) return;
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+    });
+
+    window.dispatchEvent(new Event('resize'));
+    animate();
+};
+</script>
+</body>
+</html>

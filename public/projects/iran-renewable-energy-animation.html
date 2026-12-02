@@ -1,0 +1,1325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Renewable Energy Potential Assessment — 100% Renewable Electricity System (Iran GIS)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js (r128) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono matching the portfolio aesthetic -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-navy: #0A192F;
+            --accent-mint: #64FFDA;
+            --text-slate: #8892B0;
+            --text-white: #FFFFFF;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-navy);
+            color: var(--text-white);
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            user-select: none;
+        }
+
+        #canvas-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            outline: none;
+        }
+
+        /* Floating 3D-tracked HTML Monospace Labels */
+        .floating-label {
+            position: absolute;
+            pointer-events: none;
+            font-family: 'JetBrains Mono', monospace;
+            transform: translate(-50%, -50%);
+            transition: opacity 0.35s ease;
+            z-index: 10;
+        }
+
+        .label-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            background: rgba(10, 25, 47, 0.78);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            border: 1px solid rgba(100, 255, 218, 0.32);
+            border-radius: 6px;
+            font-size: 11px;
+            letter-spacing: 0.08em;
+            color: var(--accent-mint);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.38);
+            white-space: nowrap;
+        }
+
+        .label-sub {
+            display: block;
+            font-size: 9px;
+            color: var(--text-slate);
+            margin-top: 3px;
+            letter-spacing: 0.05em;
+            text-align: center;
+        }
+
+        .pulse-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background-color: var(--accent-mint);
+            box-shadow: 0 0 8px var(--accent-mint);
+            animation: pulseAnim 2s infinite ease-in-out;
+        }
+
+        .pulse-dot.white {
+            background-color: var(--text-white);
+            box-shadow: 0 0 8px var(--text-white);
+        }
+
+        @keyframes pulseAnim {
+            0%, 100% { opacity: 0.4; transform: scale(0.85); }
+            50% { opacity: 1; transform: scale(1.15); }
+        }
+
+        /* Discreet Bottom-Right Controls */
+        .ui-controls {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            z-index: 20;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+
+        .ctrl-btn {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            color: var(--text-slate);
+            background: rgba(17, 34, 64, 0.72);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(136, 146, 176, 0.24);
+            border-radius: 6px;
+            padding: 7px 12px;
+            cursor: pointer;
+            transition: all 0.25s ease;
+        }
+
+        .ctrl-btn:hover {
+            color: var(--accent-mint);
+            border-color: rgba(100, 255, 218, 0.55);
+            background: rgba(100, 255, 218, 0.08);
+        }
+
+        .ctrl-btn.active {
+            color: var(--accent-mint);
+            border-color: rgba(100, 255, 218, 0.55);
+        }
+
+        .ui-hidden .floating-label,
+        .ui-hidden .hud-overlay,
+        .ui-hidden .chart-legend {
+            opacity: 0 !important;
+        }
+
+        /* Top-Left Telemetry Header */
+        .hud-overlay {
+            position: absolute;
+            top: 22px;
+            left: 24px;
+            font-family: 'JetBrains Mono', monospace;
+            pointer-events: none;
+            transition: opacity 0.35s ease;
+            z-index: 10;
+        }
+
+        /* Chart Legend Overlay */
+        .chart-legend {
+            position: absolute;
+            pointer-events: none;
+            font-family: 'JetBrains Mono', monospace;
+            transform: translate(-50%, -50%);
+            transition: opacity 0.35s ease;
+            z-index: 10;
+            display: flex;
+            gap: 10px;
+            background: rgba(10, 25, 47, 0.76);
+            backdrop-filter: blur(6px);
+            border: 1px solid rgba(136, 146, 176, 0.22);
+            border-radius: 5px;
+            padding: 4px 9px;
+            font-size: 9px;
+            white-space: nowrap;
+        }
+
+        .legend-item {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .swatch-mint {
+            width: 10px;
+            height: 6px;
+            background-color: #64FFDA;
+            border-radius: 1px;
+        }
+
+        .swatch-white {
+            width: 10px;
+            height: 6px;
+            background-color: #FFFFFF;
+            border-radius: 1px;
+        }
+
+        .swatch-slate {
+            width: 10px;
+            height: 6px;
+            background-color: #8892B0;
+            border-radius: 1px;
+        }
+    </style>
+</head>
+<body>
+
+<div id="canvas-container">
+    <!-- Top-Left Telemetry Header -->
+    <div class="hud-overlay">
+        <div class="flex items-center gap-2 text-xs tracking-widest uppercase" style="color: #64FFDA;">
+            <span>04 // RENEWABLE ENERGY POTENTIAL ASSESSMENT — IRAN</span>
+        </div>
+        <div class="mt-1 text-[11px]" style="color: #8892B0;">
+            Python Geospatial Suitability &bull; Solar PV, Onshore &amp; Offshore Wind &bull; 100% RE System Model
+        </div>
+    </div>
+
+    <!-- 3D Projected Floating Labels -->
+    <div id="label-gis" class="floating-label">
+        <div class="label-tag">
+            <span class="pulse-dot"></span>
+            <span>GIS SUITABILITY // IRAN</span>
+        </div>
+        <span class="label-sub" id="gis-readout">SOLAR PV &bull; ONSHORE &bull; OFFSHORE</span>
+    </div>
+
+    <div id="label-prism" class="floating-label">
+        <div class="label-tag">
+            <span class="pulse-dot"></span>
+            <span>SPATIAL AGGREGATION</span>
+        </div>
+        <span class="label-sub">GIS LAYERS &rarr; SYSTEM MODEL</span>
+    </div>
+
+    <div id="label-chart" class="floating-label">
+        <div class="label-tag" style="border-color: rgba(255,255,255,0.32); color: #FFFFFF;">
+            <span class="pulse-dot white"></span>
+            <span>100% RE SYSTEM MIX</span>
+        </div>
+        <span class="label-sub" id="re-share-readout">RENEWABLE SHARE: 100.0%</span>
+    </div>
+
+    <!-- 100% RE System Mix Legend -->
+    <div id="chart-legend" class="chart-legend">
+        <span class="legend-item" style="color: #64FFDA;">
+            <span class="swatch-mint"></span>
+            <span>SOLAR PV</span>
+        </span>
+        <span class="legend-item" style="color: #FFFFFF;">
+            <span class="swatch-white"></span>
+            <span>ONSHORE</span>
+        </span>
+        <span class="legend-item" style="color: #8892B0;">
+            <span class="swatch-slate"></span>
+            <span>OFFSHORE</span>
+        </span>
+    </div>
+
+    <!-- Minimal Unobtrusive Controls -->
+    <div class="ui-controls">
+        <button id="btn-view-mode" class="ctrl-btn" title="Toggle Camera View">VIEW: OVERVIEW</button>
+        <button id="btn-toggle-labels" class="ctrl-btn" title="Toggle Telemetry Labels">LABELS: ON</button>
+    </div>
+</div>
+
+<script>
+/**
+ * 3D Renewable Energy Potential Assessment for a 100% Renewable Electricity System (Iran)
+ * Geospatial Suitability (Python/GIS) -> Spatial Aggregation -> 100% RE System Mix
+ * Aesthetic Palette:
+ * - Deep Midnight Navy: #0A192F
+ * - Glowing Mint-Teal:  #64FFDA
+ * - Crisp White:        #FFFFFF
+ * - Slate Gray:         #8892B0
+ */
+
+window.onload = function () {
+    const container = document.getElementById('canvas-container');
+
+    // Color Tokens
+    const COLOR_BG = 0x0A192F;
+    const COLOR_MINT = 0x64FFDA;
+    const COLOR_SLATE = 0x8892B0;
+    const COLOR_WHITE = 0xFFFFFF;
+
+    // Scene Setup
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(COLOR_BG);
+    scene.fog = new THREE.FogExp2(COLOR_BG, 0.027);
+
+    // Camera Setup & View Presets
+    const camera = new THREE.PerspectiveCamera(
+        38,
+        container.clientWidth / container.clientHeight,
+        0.1,
+        120
+    );
+
+    const camPresets = {
+        overview: {
+            pos: new THREE.Vector3(0.0, 2.55, 14.3),
+            lookAt: new THREE.Vector3(0.0, 0.1, 0.0)
+        },
+        gisFocus: {
+            pos: new THREE.Vector3(-2.7, 2.75, 7.6),
+            lookAt: new THREE.Vector3(-2.6, 0.25, 0.25)
+        }
+    };
+
+    let currentView = 'overview';
+    const currentCamPos = camPresets.overview.pos.clone();
+    const currentLookAt = camPresets.overview.lookAt.clone();
+    camera.position.copy(currentCamPos);
+    camera.lookAt(currentLookAt);
+
+    // Renderer Setup
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    container.appendChild(renderer.domElement);
+
+    // Soft Studio Rim & Fill Lighting
+    const ambientLight = new THREE.AmbientLight(0x233554, 1.8);
+    scene.add(ambientLight);
+
+    const topLight = new THREE.DirectionalLight(0xFFFFFF, 1.35);
+    topLight.position.set(5, 12, 8);
+    scene.add(topLight);
+
+    const mintRimLight = new THREE.PointLight(COLOR_MINT, 2.3, 22);
+    mintRimLight.position.set(-4.3, 2.8, 4.2);
+    scene.add(mintRimLight);
+
+    const coolBackLight = new THREE.PointLight(0x3B82F6, 1.4, 24);
+    coolBackLight.position.set(4.5, -2.5, -5.5);
+    scene.add(coolBackLight);
+
+    // Master World Group (handles subtle camera drift, mouse parallax & damped drag orbit)
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    // =========================================================================
+    // 1. BACKGROUND: ISOMETRIC WIREFRAME GRID FLOOR & TOPOGRAPHIC CONTOUR WAVES
+    // =========================================================================
+    const bgGroup = new THREE.Group();
+    worldGroup.add(bgGroup);
+
+    const gridHelper = new THREE.GridHelper(28, 36, 0x1E3A5F, 0x112240);
+    gridHelper.position.set(0, -2.95, -1.5);
+    gridHelper.rotation.y = Math.PI / 6;
+    gridHelper.material.transparent = true;
+    gridHelper.material.opacity = 0.42;
+    bgGroup.add(gridHelper);
+
+    const waveLines = [];
+    const numWaves = 11;
+    const waveSegments = 100;
+    const waveSpan = 28;
+
+    for (let i = 0; i < numWaves; i++) {
+        const pts = [];
+        const zPos = -5.8 - i * 0.45;
+        const yBase = -2.1 + i * 0.52;
+
+        for (let j = 0; j <= waveSegments; j++) {
+            const x = (j / waveSegments - 0.5) * waveSpan;
+            pts.push(new THREE.Vector3(x, yBase, zPos));
+        }
+
+        const geo = new THREE.BufferGeometry().setFromPoints(pts);
+        const mat = new THREE.LineBasicMaterial({
+            color: i % 3 === 0 ? COLOR_MINT : COLOR_SLATE,
+            transparent: true,
+            opacity: i % 3 === 0 ? 0.16 : 0.09
+        });
+
+        const line = new THREE.Line(geo, mat);
+        line.userData = {
+            yBase,
+            phase: i * 0.58,
+            amp: 0.30 + (i % 3) * 0.11
+        };
+        bgGroup.add(line);
+        waveLines.push(line);
+    }
+
+    // Shared Glassmorphism Material
+    const frostedGlassMat = new THREE.MeshPhysicalMaterial({
+        color: 0xB4D0EE,
+        metalness: 0.06,
+        roughness: 0.22,
+        transmission: 0.70,
+        transparent: true,
+        opacity: 0.38,
+        side: THREE.DoubleSide,
+        depthWrite: false
+    });
+
+    // =========================================================================
+    // 2. LEFT STAGE: GEOSPATIAL TERRAIN & MULTI-LAYER GIS SUITABILITY MAP OF IRAN
+    // =========================================================================
+    const mapStageGroup = new THREE.Group();
+    mapStageGroup.position.set(-4.15, -0.15, 0.35);
+    mapStageGroup.rotation.y = 0.24;
+    worldGroup.add(mapStageGroup);
+
+    // Stylized 2D Polygon Outline of Iran (recognizable Northwest Azerbaijan horn,
+    // Caspian southern coast, Northeast Khorasan, Sistan-Baluchestan, Makran/Oman coast,
+    // Strait of Hormuz, Persian Gulf coast, and Zagros western border)
+    const iranOutlineCoords = [
+        [-1.65,  1.28], // NW border (Armenia/Azerbaijan)
+        [-1.12,  1.15], // Aras river / Mughan
+        [-0.82,  0.72], // SW Caspian coast (Gilan)
+        [-0.30,  0.60], // South-central Caspian coast (Mazandaran)
+        [ 0.15,  0.68], // SE Caspian corner (Golestan)
+        [ 0.65,  0.98], // Kopet Dagh / N Khorasan
+        [ 1.32,  0.76], // NE corner (Sarakhs)
+        [ 1.38,  0.18], // E Khorasan border
+        [ 1.48, -0.45], // Sistan depression
+        [ 1.68, -1.08], // SE Sistan-Baluchestan
+        [ 1.12, -1.24], // Gulf of Oman / Chabahar coast
+        [ 0.52, -1.16], // Strait of Hormuz (Bandar Abbas)
+        [ 0.15, -0.88], // Persian Gulf central coast
+        [-0.45, -0.68], // Bushehr coast
+        [-0.95, -0.35], // Khuzestan / Shatt al-Arab head of Persian Gulf
+        [-1.22,  0.15], // Kermanshah / Western Zagros
+        [-1.48,  0.68]  // Kurdistan / Urmia basin
+    ];
+
+    // Point-in-Polygon helper for generating clean topographic relief mesh over Iran
+    function isPointInIran(x, z) {
+        // Note: z corresponds to -y in standard 2D map orientation (North = -Z, South = +Z)
+        const py = -z;
+        let inside = false;
+        for (let i = 0, j = iranOutlineCoords.length - 1; i < iranOutlineCoords.length; j = i++) {
+            const xi = iranOutlineCoords[i][0], yi = iranOutlineCoords[i][1];
+            const xj = iranOutlineCoords[j][0], yj = iranOutlineCoords[j][1];
+            const intersect = ((yi > py) !== (yj > py)) &&
+                (x < (xj - xi) * (py - yi) / (yj - yi + 1e-9) + xi);
+            if (intersect) inside = !inside;
+        }
+        return inside;
+    }
+
+    // Synthetic Topographic Elevation Function (Alborz in North, Zagros in West, Central Plateau)
+    function getIranElevation(x, z) {
+        const py = -z;
+        // Alborz mountain ridge south of Caspian Sea
+        const alborz = 0.34 * Math.exp(-Math.pow((py - 0.52) / 0.22, 2) - Math.pow((x + 0.25) / 0.85, 2));
+        // Zagros mountain chain running NW to SE
+        const zagrosDist = (0.78 * x + py + 0.32) / Math.sqrt(0.78 * 0.78 + 1);
+        const zagros = 0.36 * Math.exp(-Math.pow(zagrosDist / 0.32, 2)) *
+            Math.exp(-Math.pow((x + 0.55) / 1.15, 2));
+        // Central Iranian Plateau (Dasht-e Kavir / Dasht-e Lut)
+        const plateau = 0.14 * Math.exp(-Math.pow((x - 0.35) / 0.9, 2) - Math.pow(py / 0.7, 2));
+        return 0.06 + alborz + zagros + plateau;
+    }
+
+    // Build Stylized 3D Topographic Relief Mesh & Wireframe for Iran
+    const iranShape = new THREE.Shape();
+    iranOutlineCoords.forEach((pt, idx) => {
+        if (idx === 0) iranShape.moveTo(pt[0], pt[1]);
+        else iranShape.lineTo(pt[0], pt[1]);
+    });
+    iranShape.closePath();
+
+    const extrudeGeo = new THREE.ExtrudeGeometry(iranShape, {
+        depth: 0.14,
+        bevelEnabled: true,
+        bevelThickness: 0.03,
+        bevelSize: 0.03,
+        bevelSegments: 2
+    });
+    // Rotate shape from XY plane to XZ horizontal map plane (North -> -Z, South -> +Z)
+    extrudeGeo.rotateX(-Math.PI / 2);
+
+    const terrainSolidMat = new THREE.MeshPhysicalMaterial({
+        color: 0x162C4E,
+        metalness: 0.15,
+        roughness: 0.35,
+        transparent: true,
+        opacity: 0.82
+    });
+    const iranBaseMesh = new THREE.Mesh(extrudeGeo, terrainSolidMat);
+    mapStageGroup.add(iranBaseMesh);
+
+    // Glowing Mint-Teal Perimeter Border of Iran
+    const borderPts3D = iranOutlineCoords.map(pt => new THREE.Vector3(pt[0], 0.18, -pt[1]));
+    borderPts3D.push(borderPts3D[0].clone());
+    const iranBorderLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(borderPts3D),
+        new THREE.LineBasicMaterial({ color: COLOR_MINT, transparent: true, opacity: 0.85 })
+    );
+    mapStageGroup.add(iranBorderLine);
+
+    // Topographic Elevation Grid Lines draped across Iran's interior
+    const topoGridGroup = new THREE.Group();
+    mapStageGroup.add(topoGridGroup);
+
+    const step = 0.14;
+    for (let z = -1.35; z <= 1.35; z += step) {
+        const rowPts = [];
+        for (let x = -1.75; x <= 1.75; x += 0.07) {
+            if (isPointInIran(x, z)) {
+                rowPts.push(new THREE.Vector3(x, 0.14 + getIranElevation(x, z), z));
+            } else if (rowPts.length > 1) {
+                topoGridGroup.add(new THREE.Line(
+                    new THREE.BufferGeometry().setFromPoints(rowPts),
+                    new THREE.LineBasicMaterial({ color: COLOR_SLATE, transparent: true, opacity: 0.32 })
+                ));
+                rowPts.length = 0;
+            } else {
+                rowPts.length = 0;
+            }
+        }
+        if (rowPts.length > 1) {
+            topoGridGroup.add(new THREE.Line(
+                new THREE.BufferGeometry().setFromPoints(rowPts),
+                new THREE.LineBasicMaterial({ color: COLOR_SLATE, transparent: true, opacity: 0.32 })
+            ));
+        }
+    }
+
+    // Subtle Sea Basin Outlines (Caspian Sea in North, Persian Gulf & Gulf of Oman in South)
+    const caspianPts = [
+        new THREE.Vector3(-0.92, 0.02, -0.78),
+        new THREE.Vector3(-0.85, 0.02, -1.45),
+        new THREE.Vector3( 0.18, 0.02, -1.45),
+        new THREE.Vector3( 0.22, 0.02, -0.72)
+    ];
+    mapStageGroup.add(new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(caspianPts),
+        new THREE.LineBasicMaterial({ color: COLOR_MINT, transparent: true, opacity: 0.24 })
+    ));
+
+    const persianGulfPts = [
+        new THREE.Vector3(-1.05, 0.02, 0.42),
+        new THREE.Vector3(-0.55, 0.02, 0.92),
+        new THREE.Vector3( 0.25, 0.02, 1.18),
+        new THREE.Vector3( 0.65, 0.02, 1.34),
+        new THREE.Vector3( 1.45, 0.02, 1.42)
+    ];
+    mapStageGroup.add(new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(persianGulfPts),
+        new THREE.LineBasicMaterial({ color: COLOR_MINT, transparent: true, opacity: 0.24 })
+    ));
+
+    // =========================================================================
+    // 2B. FLOATING HOLOGRAPHIC GIS CONSTRAINT LAYERS (ELEVATION, EXCLUSION, GRID)
+    // =========================================================================
+    const gisLayersGroup = new THREE.Group();
+    mapStageGroup.add(gisLayersGroup);
+
+    const layerConfigs = [
+        { yBase: 0.72, color: COLOR_SLATE, label: 'ELEVATION & SLOPE' },
+        { yBase: 1.18, color: COLOR_WHITE, label: 'PROTECTED & LAND USE' },
+        { yBase: 1.64, color: COLOR_MINT,  label: 'GRID PROXIMITY' }
+    ];
+
+    const gisLayers = [];
+    layerConfigs.forEach((cfg, idx) => {
+        const layerHolder = new THREE.Group();
+        layerHolder.position.y = cfg.yBase;
+
+        // Translucent Frosted Frame Plane
+        const planeGeo = new THREE.PlaneGeometry(3.45, 2.75);
+        planeGeo.rotateX(-Math.PI / 2);
+        const planeMesh = new THREE.Mesh(
+            planeGeo,
+            new THREE.MeshBasicMaterial({
+                color: 0x112240,
+                transparent: true,
+                opacity: 0.16,
+                side: THREE.DoubleSide,
+                depthWrite: false
+            })
+        );
+        layerHolder.add(planeMesh);
+
+        // Crisp Layer Border
+        const borderEdges = new THREE.LineSegments(
+            new THREE.EdgesGeometry(planeGeo),
+            new THREE.LineBasicMaterial({ color: cfg.color, transparent: true, opacity: 0.38 })
+        );
+        layerHolder.add(borderEdges);
+
+        // Layer-Specific Geospatial Vector Overlays
+        if (idx === 0) {
+            // Elevation/Slope Contour Rings
+            for (let r = 0.45; r <= 1.15; r += 0.35) {
+                const ring = new THREE.Mesh(
+                    new THREE.RingGeometry(r, r + 0.015, 36).rotateX(-Math.PI / 2),
+                    new THREE.MeshBasicMaterial({ color: COLOR_SLATE, transparent: true, opacity: 0.32, side: THREE.DoubleSide })
+                );
+                ring.position.set(-0.2, 0.01, 0.05);
+                layerHolder.add(ring);
+            }
+        } else if (idx === 1) {
+            // Land Use & Protected Area Exclusion Polygons (Diagonal Hatch / Zones)
+            const exclOffsets = [
+                { x: -0.75, z: -0.35, r: 0.28 },
+                { x:  0.15, z:  0.22, r: 0.24 },
+                { x:  0.75, z: -0.45, r: 0.22 }
+            ];
+            exclOffsets.forEach(ez => {
+                const hex = new THREE.Mesh(
+                    new THREE.RingGeometry(ez.r - 0.02, ez.r, 6).rotateX(-Math.PI / 2),
+                    new THREE.MeshBasicMaterial({ color: COLOR_WHITE, transparent: true, opacity: 0.42, side: THREE.DoubleSide })
+                );
+                hex.position.set(ez.x, 0.01, ez.z);
+                layerHolder.add(hex);
+            });
+        } else if (idx === 2) {
+            // High-Voltage Transmission Grid Corridor Lines
+            const gridLinesPts = [
+                [new THREE.Vector3(-1.2, 0.01, -0.8), new THREE.Vector3(-0.2, 0.01, -0.3), new THREE.Vector3(0.9, 0.01, -0.5)],
+                [new THREE.Vector3(-0.2, 0.01, -0.3), new THREE.Vector3( 0.2, 0.01,  0.4), new THREE.Vector3(1.1, 0.01,  0.7)],
+                [new THREE.Vector3(-0.8, 0.01,  0.1), new THREE.Vector3(-0.2, 0.01, -0.3)]
+            ];
+            gridLinesPts.forEach(pts => {
+                layerHolder.add(new THREE.Line(
+                    new THREE.BufferGeometry().setFromPoints(pts),
+                    new THREE.LineBasicMaterial({ color: COLOR_MINT, transparent: true, opacity: 0.55 })
+                ));
+            });
+        }
+
+        layerHolder.userData = { yBase: cfg.yBase, borderMat: borderEdges.material };
+        gisLayersGroup.add(layerHolder);
+        gisLayers.push(layerHolder);
+    });
+
+    // Horizontal Laser Scan Plane filtering down through GIS Layers onto Iran Terrain
+    const scanPlaneGeo = new THREE.PlaneGeometry(3.55, 2.85).rotateX(-Math.PI / 2);
+    const scanPlaneMat = new THREE.MeshBasicMaterial({
+        color: COLOR_MINT,
+        transparent: true,
+        opacity: 0.12,
+        side: THREE.DoubleSide,
+        depthWrite: false
+    });
+    const scanPlane = new THREE.Mesh(scanPlaneGeo, scanPlaneMat);
+    const scanBorder = new THREE.LineSegments(
+        new THREE.EdgesGeometry(scanPlaneGeo),
+        new THREE.LineBasicMaterial({ color: COLOR_MINT, transparent: true, opacity: 0.85 })
+    );
+    scanPlane.add(scanBorder);
+    mapStageGroup.add(scanPlane);
+
+    // =========================================================================
+    // 2C. SUITABLE RENEWABLE ZONES & 3D MICRO-ICONS (SOLAR PV, ONSHORE, OFFSHORE)
+    // =========================================================================
+    const suitableZones = [
+        // Solar PV Zones (Central Plateau: Yazd, Kerman, Isfahan)
+        { type: 'solar', x:  0.15, z:  0.05 },
+        { type: 'solar', x:  0.55, z:  0.32 },
+        { type: 'solar', x: -0.25, z:  0.22 },
+        // Onshore Wind Corridors (Eastern Sistan/Zabol, Manjil/North, Khorasan)
+        { type: 'onshore', x:  1.15, z:  0.35 },
+        { type: 'onshore', x:  1.05, z: -0.35 },
+        { type: 'onshore', x: -0.62, z: -0.45 },
+        // Offshore Wind Zones (Persian Gulf & Southern Caspian Sea)
+        { type: 'offshore', x: -0.15, z:  1.05 },
+        { type: 'offshore', x:  0.48, z:  1.24 },
+        { type: 'offshore', x: -0.35, z: -1.02 }
+    ];
+
+    const zoneMarkers = [];
+
+    suitableZones.forEach((zone, idx) => {
+        const ySurf = isPointInIran(zone.x, zone.z) ? (0.16 + getIranElevation(zone.x, zone.z)) : 0.04;
+        const holder = new THREE.Group();
+        holder.position.set(zone.x, ySurf, zone.z);
+        mapStageGroup.add(holder);
+
+        // Glowing Suitability Pad Disc
+        const padColor = zone.type === 'solar' ? COLOR_MINT : (zone.type === 'onshore' ? COLOR_WHITE : COLOR_MINT);
+        const padMesh = new THREE.Mesh(
+            new THREE.CircleGeometry(0.16, 24).rotateX(-Math.PI / 2),
+            new THREE.MeshBasicMaterial({
+                color: padColor,
+                transparent: true,
+                opacity: 0.42,
+                side: THREE.DoubleSide
+            })
+        );
+        holder.add(padMesh);
+
+        const padRing = new THREE.Mesh(
+            new THREE.RingGeometry(0.16, 0.19, 24).rotateX(-Math.PI / 2),
+            new THREE.MeshBasicMaterial({
+                color: padColor,
+                transparent: true,
+                opacity: 0.85,
+                side: THREE.DoubleSide
+            })
+        );
+        padRing.position.y = 0.005;
+        holder.add(padRing);
+
+        // Minimalist 3D Micro-Icon per Technology
+        let rotorRef = null;
+        if (zone.type === 'solar') {
+            // Angled Minimalist PV Array Panel
+            const pvPanel = new THREE.Mesh(
+                new THREE.BoxGeometry(0.18, 0.015, 0.13),
+                new THREE.MeshStandardMaterial({
+                    color: COLOR_MINT,
+                    emissive: COLOR_MINT,
+                    emissiveIntensity: 0.65,
+                    roughness: 0.2
+                })
+            );
+            pvPanel.position.y = 0.09;
+            pvPanel.rotation.x = 0.48;
+            holder.add(pvPanel);
+        } else {
+            // Micro Wind Turbine (Onshore = White Mast, Offshore = Mint Floating Monopile)
+            const mastColor = zone.type === 'onshore' ? COLOR_WHITE : COLOR_MINT;
+            const mast = new THREE.Mesh(
+                new THREE.CylinderGeometry(0.01, 0.016, 0.24, 8),
+                new THREE.MeshBasicMaterial({ color: mastColor })
+            );
+            mast.position.y = 0.12;
+            holder.add(mast);
+
+            rotorRef = new THREE.Group();
+            rotorRef.position.set(0, 0.24, 0.015);
+            for (let b = 0; b < 3; b++) {
+                const blade = new THREE.Mesh(
+                    new THREE.BoxGeometry(0.014, 0.11, 0.004),
+                    new THREE.MeshBasicMaterial({ color: mastColor })
+                );
+                blade.geometry.translate(0, 0.055, 0);
+                blade.rotation.z = (b * Math.PI * 2) / 3;
+                rotorRef.add(blade);
+            }
+            holder.add(rotorRef);
+        }
+
+        zoneMarkers.push({
+            holder,
+            padMesh,
+            padRing,
+            rotorRef,
+            worldAnchor: new THREE.Vector3(zone.x, ySurf + 0.14, zone.z),
+            type: zone.type,
+            phase: idx * 0.7
+        });
+    });
+
+    // =========================================================================
+    // 3. CENTER STAGE: SPATIAL DATA AGGREGATION PRISM ("GIS -> SYSTEM MODEL")
+    // =========================================================================
+    const prismGroup = new THREE.Group();
+    prismGroup.position.set(-0.15, 0.2, 0.25);
+    worldGroup.add(prismGroup);
+
+    // Outer Translucent Frosted-Glass Hexagonal Spatial Aggregation Prism
+    const prismRadius = 0.85;
+    const prismHeight = 1.65;
+    const hexPrismGeo = new THREE.CylinderGeometry(prismRadius, prismRadius, prismHeight, 6);
+    const hexPrismMesh = new THREE.Mesh(hexPrismGeo, frostedGlassMat);
+    prismGroup.add(hexPrismMesh);
+
+    const hexEdges = new THREE.LineSegments(
+        new THREE.EdgesGeometry(hexPrismGeo),
+        new THREE.LineBasicMaterial({ color: COLOR_MINT, transparent: true, opacity: 0.65 })
+    );
+    prismGroup.add(hexEdges);
+
+    // Inner Rotating Capacity-Factor Tensor Octahedron Core
+    const tensorCore = new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.36, 0),
+        new THREE.MeshStandardMaterial({
+            color: COLOR_MINT,
+            emissive: COLOR_MINT,
+            emissiveIntensity: 0.75,
+            roughness: 0.2,
+            metalness: 0.3
+        })
+    );
+    prismGroup.add(tensorCore);
+
+    const innerRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.56, 0.012, 10, 36),
+        new THREE.MeshBasicMaterial({ color: COLOR_WHITE, transparent: true, opacity: 0.45 })
+    );
+    innerRing.rotation.x = Math.PI / 3;
+    prismGroup.add(innerRing);
+
+    // Glowing Data Streams: Suitable GIS Zones -> Aggregation Prism -> 100% RE Chart
+    const streamCurves = [];
+    const streamParticles = [];
+    const pGeo = new THREE.SphereGeometry(0.04, 10, 10);
+    const pMat = new THREE.MeshBasicMaterial({ color: COLOR_MINT });
+
+    // Input Streams from representative Solar, Onshore, and Offshore Zones to Prism
+    const representativeIndices = [0, 3, 6, 1, 4, 7];
+    representativeIndices.forEach((zIdx, i) => {
+        const zm = zoneMarkers[zIdx];
+        // Approximate world-aligned start relative to worldGroup
+        const startWorld = zm.worldAnchor.clone()
+            .applyAxisAngle(new THREE.Vector3(0, 1, 0), mapStageGroup.rotation.y)
+            .add(mapStageGroup.position);
+
+        const endPrism = new THREE.Vector3(
+            prismGroup.position.x - 0.65,
+            prismGroup.position.y + ((i % 3) - 1) * 0.42,
+            prismGroup.position.z
+        );
+        const midCtrl = new THREE.Vector3(
+            (startWorld.x + endPrism.x) * 0.5,
+            Math.max(startWorld.y, endPrism.y) + 0.65,
+            (startWorld.z + endPrism.z) * 0.5
+        );
+
+        const curve = new THREE.QuadraticBezierCurve3(startWorld, midCtrl, endPrism);
+        const line = new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints(curve.getPoints(26)),
+            new THREE.LineBasicMaterial({
+                color: zm.type === 'onshore' ? COLOR_WHITE : COLOR_MINT,
+                transparent: true,
+                opacity: 0.24
+            })
+        );
+        worldGroup.add(line);
+        streamCurves.push(curve);
+
+        for (let k = 0; k < 2; k++) {
+            const pm = new THREE.Mesh(pGeo, pMat);
+            pm.userData = { curve, t: (k * 0.5 + i * 0.16) % 1, speed: 0.30 };
+            worldGroup.add(pm);
+            streamParticles.push(pm);
+        }
+    });
+
+    // Output Streams from Spatial Aggregation Prism to 100% RE System Mix Chart
+    for (let o = 0; o < 3; o++) {
+        const startOut = new THREE.Vector3(
+            prismGroup.position.x + 0.68,
+            prismGroup.position.y + (o - 1) * 0.42,
+            prismGroup.position.z
+        );
+        const endChart = new THREE.Vector3(
+            2.15,
+            0.15 + (o - 1) * 0.48,
+            0.30
+        );
+        const midOut = new THREE.Vector3(
+            (startOut.x + endChart.x) * 0.5,
+            startOut.y + 0.18,
+            0.32
+        );
+        const outCurve = new THREE.QuadraticBezierCurve3(startOut, midOut, endChart);
+        const outLine = new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints(outCurve.getPoints(22)),
+            new THREE.LineBasicMaterial({
+                color: o === 1 ? COLOR_WHITE : COLOR_MINT,
+                transparent: true,
+                opacity: 0.30
+            })
+        );
+        worldGroup.add(outLine);
+
+        for (let k = 0; k < 2; k++) {
+            const pm = new THREE.Mesh(pGeo, pMat);
+            pm.userData = { curve: outCurve, t: (k * 0.5 + o * 0.25) % 1, speed: 0.34 };
+            worldGroup.add(pm);
+            streamParticles.push(pm);
+        }
+    }
+
+    // =========================================================================
+    // 4. RIGHT STAGE: 100% RENEWABLE ELECTRICITY SYSTEM MIX HOLOGRAPHIC CHART
+    // =========================================================================
+    const chartGroup = new THREE.Group();
+    chartGroup.position.set(3.95, 0.1, 0.3);
+    chartGroup.rotation.y = -0.25;
+    worldGroup.add(chartGroup);
+
+    const chartW = 3.65;
+    const chartH = 2.6;
+
+    // Translucent Glass Backing Panel
+    const panelGeo = new THREE.PlaneGeometry(chartW + 0.5, chartH + 0.5);
+    const panelMesh = new THREE.Mesh(
+        panelGeo,
+        new THREE.MeshBasicMaterial({
+            color: 0x112240,
+            transparent: true,
+            opacity: 0.35,
+            side: THREE.DoubleSide
+        })
+    );
+    panelMesh.position.z = -0.05;
+    chartGroup.add(panelMesh);
+
+    const panelBorder = new THREE.LineSegments(
+        new THREE.EdgesGeometry(panelGeo),
+        new THREE.LineBasicMaterial({ color: COLOR_MINT, transparent: true, opacity: 0.25 })
+    );
+    panelBorder.position.z = -0.04;
+    chartGroup.add(panelBorder);
+
+    // Chart Axes (#8892B0 Slate Gray)
+    const axesLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(-chartW / 2, chartH / 2, 0),
+            new THREE.Vector3(-chartW / 2, -chartH / 2, 0),
+            new THREE.Vector3(chartW / 2, -chartH / 2, 0)
+        ]),
+        new THREE.LineBasicMaterial({ color: COLOR_SLATE, transparent: true, opacity: 0.72 })
+    );
+    chartGroup.add(axesLine);
+
+    // 100% Renewable Target Threshold Line near Top of Chart
+    const yFloor = -chartH / 2 + 0.20;
+    const yTarget100 = chartH / 2 - 0.34;
+    const maxStackH = yTarget100 - yFloor;
+
+    const target100Pts = [
+        new THREE.Vector3(-chartW / 2, yTarget100, 0.02),
+        new THREE.Vector3( chartW / 2, yTarget100, 0.02)
+    ];
+    const target100Geo = new THREE.BufferGeometry().setFromPoints(target100Pts);
+    const target100Line = new THREE.Line(
+        target100Geo,
+        new THREE.LineDashedMaterial({
+            color: COLOR_MINT,
+            dashSize: 0.12,
+            gapSize: 0.06,
+            transparent: true,
+            opacity: 0.75
+        })
+    );
+    target100Line.computeLineDistances();
+    chartGroup.add(target100Line);
+
+    // Build 3D Stacked Scenario Bars + Diurnal/Scenario Stacked Generation Curves
+    // Transitioning across scenarios from 35% -> 60% -> 82% -> 100% Renewable Electricity System
+    const scenarios = [
+        { label: 'BASE', offshore: 0.05, onshore: 0.14, solar: 0.16 }, // 35% RE
+        { label: '2030', offshore: 0.09, onshore: 0.23, solar: 0.28 }, // 60% RE
+        { label: '2040', offshore: 0.13, onshore: 0.31, solar: 0.38 }, // 82% RE
+        { label: '100%', offshore: 0.17, onshore: 0.37, solar: 0.46 }  // 100% RE Target
+    ];
+
+    const barWidth = 0.46;
+    const barDepth = 0.22;
+    const scenarioBars = [];
+
+    scenarios.forEach((sc, idx) => {
+        const xPos = -chartW / 2 + 0.52 + idx * ((chartW - 1.04) / (scenarios.length - 1));
+        const colGroup = new THREE.Group();
+        colGroup.position.set(xPos, yFloor, 0.10);
+        chartGroup.add(colGroup);
+
+        // Layer 1 (Bottom): Offshore Wind (Slate Gray #8892B0)
+        const hOff = sc.offshore * maxStackH;
+        const offMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(barWidth, hOff, barDepth),
+            new THREE.MeshStandardMaterial({
+                color: COLOR_SLATE,
+                emissive: COLOR_SLATE,
+                emissiveIntensity: 0.22,
+                transparent: true,
+                opacity: 0.85,
+                roughness: 0.3
+            })
+        );
+        offMesh.geometry.translate(0, hOff / 2, 0);
+        colGroup.add(offMesh);
+
+        // Layer 2 (Middle): Onshore Wind (Crisp White #FFFFFF)
+        const hOn = sc.onshore * maxStackH;
+        const onMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(barWidth, hOn, barDepth),
+            new THREE.MeshStandardMaterial({
+                color: COLOR_WHITE,
+                emissive: COLOR_WHITE,
+                emissiveIntensity: 0.28,
+                transparent: true,
+                opacity: 0.90,
+                roughness: 0.25
+            })
+        );
+        onMesh.geometry.translate(0, hOn / 2, 0);
+        onMesh.position.y = hOff;
+        colGroup.add(onMesh);
+
+        // Layer 3 (Top): Solar PV (Glowing Mint-Teal #64FFDA)
+        const hSol = sc.solar * maxStackH;
+        const solMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(barWidth, hSol, barDepth),
+            new THREE.MeshStandardMaterial({
+                color: COLOR_MINT,
+                emissive: COLOR_MINT,
+                emissiveIntensity: 0.55,
+                transparent: true,
+                opacity: 0.92,
+                roughness: 0.2
+            })
+        );
+        solMesh.geometry.translate(0, hSol / 2, 0);
+        solMesh.position.y = hOff + hOn;
+        colGroup.add(solMesh);
+
+        // Thin Wireframe Outline around Total Stacked Bar
+        const totalH = hOff + hOn + hSol;
+        const frameWire = new THREE.LineSegments(
+            new THREE.EdgesGeometry(new THREE.BoxGeometry(barWidth + 0.01, totalH, barDepth + 0.01)),
+            new THREE.LineBasicMaterial({ color: COLOR_MINT, transparent: true, opacity: 0.45 })
+        );
+        frameWire.geometry.translate(0, totalH / 2, 0);
+        colGroup.add(frameWire);
+
+        scenarioBars.push({
+            colGroup,
+            offMesh,
+            onMesh,
+            solMesh,
+            frameWire,
+            hOff,
+            hOn,
+            hSol,
+            totalShare: Math.round((sc.offshore + sc.onshore + sc.solar) * 100)
+        });
+    });
+
+    // Smooth Diurnal / Cumulative 100% RE Trajectory Curve overlaying the Stacked Mix
+    const curvePtsCount = 90;
+    const trajectoryPts = [];
+    for (let i = 0; i <= curvePtsCount; i++) {
+        const t = i / curvePtsCount;
+        const x = -chartW / 2 + 0.25 + t * (chartW - 0.5);
+        // Smooth S-curve transition reaching 100% RE target line + subtle diurnal solar harmonic
+        const baseGrowth = 0.32 + 0.68 * (t * t * (3 - 2 * t));
+        const diurnalRipple = 0.03 * Math.sin(t * Math.PI * 6) * (1 - t * 0.5);
+        const y = yFloor + Math.min(1.0, baseGrowth + diurnalRipple) * maxStackH;
+        trajectoryPts.push(new THREE.Vector3(x, y, 0.24));
+    }
+
+    const trajGeo = new THREE.BufferGeometry().setFromPoints(trajectoryPts);
+    const trajMat = new THREE.LineBasicMaterial({
+        color: COLOR_MINT,
+        transparent: true,
+        opacity: 0.95
+    });
+    const trajLine = new THREE.Line(trajGeo, trajMat);
+    chartGroup.add(trajLine);
+
+    const trajLeadCursor = new THREE.Mesh(
+        new THREE.SphereGeometry(0.068, 16, 16),
+        new THREE.MeshBasicMaterial({ color: COLOR_MINT })
+    );
+    chartGroup.add(trajLeadCursor);
+
+    // =========================================================================
+    // 5. INTERACTIVITY: MOUSE-DRAG ORBIT WITH SMOOTH AUTO-RETURN DAMPING
+    // =========================================================================
+    let targetMouseX = 0;
+    let targetMouseY = 0;
+    let currentMouseX = 0;
+    let currentMouseY = 0;
+
+    let isDragging = false;
+    let prevPointerX = 0;
+    let prevPointerY = 0;
+    let dragYaw = 0;
+    let dragPitch = 0;
+
+    function onPointerMove(clientX, clientY) {
+        targetMouseX = (clientX / window.innerWidth) * 2 - 1;
+        targetMouseY = -(clientY / window.innerHeight) * 2 + 1;
+
+        if (isDragging) {
+            const dx = clientX - prevPointerX;
+            const dy = clientY - prevPointerY;
+            dragYaw = Math.max(-0.65, Math.min(0.65, dragYaw + dx * 0.0055));
+            dragPitch = Math.max(-0.35, Math.min(0.35, dragPitch + dy * 0.0045));
+            prevPointerX = clientX;
+            prevPointerY = clientY;
+        }
+    }
+
+    window.addEventListener('mousemove', (e) => onPointerMove(e.clientX, e.clientY));
+    window.addEventListener('mousedown', (e) => {
+        if (e.target.tagName === 'BUTTON') return;
+        isDragging = true;
+        prevPointerX = e.clientX;
+        prevPointerY = e.clientY;
+    });
+    window.addEventListener('mouseup', () => { isDragging = false; });
+
+    // Touch Support
+    window.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+            isDragging = true;
+            prevPointerX = e.touches[0].clientX;
+            prevPointerY = e.touches[0].clientY;
+        }
+    }, { passive: true });
+    window.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 1) {
+            onPointerMove(e.touches[0].clientX, e.touches[0].clientY);
+        }
+    }, { passive: true });
+    window.addEventListener('touchend', () => { isDragging = false; });
+
+    // Camera View Toggle Button ("VIEW: OVERVIEW" / "VIEW: GIS LAYERS")
+    const btnViewMode = document.getElementById('btn-view-mode');
+    btnViewMode.addEventListener('click', () => {
+        currentView = currentView === 'overview' ? 'gisFocus' : 'overview';
+        btnViewMode.textContent = currentView === 'overview' ? 'VIEW: OVERVIEW' : 'VIEW: GIS LAYERS';
+        btnViewMode.classList.toggle('active', currentView === 'gisFocus');
+        dragYaw = 0;
+        dragPitch = 0;
+    });
+
+    // Labels Toggle Button ("LABELS: ON" / "LABELS: OFF")
+    const btnToggleLabels = document.getElementById('btn-toggle-labels');
+    btnToggleLabels.addEventListener('click', () => {
+        container.classList.toggle('ui-hidden');
+        const isHidden = container.classList.contains('ui-hidden');
+        btnToggleLabels.textContent = isHidden ? 'LABELS: OFF' : 'LABELS: ON';
+    });
+
+    // =========================================================================
+    // 6. 3D-TO-2D FLOATING LABEL PROJECTION
+    // =========================================================================
+    const labelGisEl = document.getElementById('label-gis');
+    const labelPrismEl = document.getElementById('label-prism');
+    const labelChartEl = document.getElementById('label-chart');
+    const chartLegendEl = document.getElementById('chart-legend');
+    const reShareReadoutEl = document.getElementById('re-share-readout');
+
+    const anchorGis = new THREE.Vector3(0, -1.25, 0.45);
+    const anchorPrism = new THREE.Vector3(0, -1.55, 0);
+    const anchorChart = new THREE.Vector3(0, -1.75, 0);
+    const anchorLegend = new THREE.Vector3(0, 1.62, 0);
+
+    function syncLabel(el, localVec, parentObj) {
+        const worldPos = localVec.clone().applyMatrix4(parentObj.matrixWorld);
+        worldPos.project(camera);
+        const x = (worldPos.x * 0.5 + 0.5) * container.clientWidth;
+        const y = (-(worldPos.y * 0.5) + 0.5) * container.clientHeight;
+        el.style.left = `${x}px`;
+        el.style.top = `${y}px`;
+    }
+
+    // =========================================================================
+    // 7. SEAMLESS 9-SECOND 60FPS ANIMATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+    const loopDuration = 9.0; // Exact 9-second seamless cycle
+
+    function animate() {
+        requestAnimationFrame(animate);
+
+        const elapsed = clock.getElapsedTime();
+        const loopT = (elapsed % loopDuration) / loopDuration; // [0, 1)
+        const twoPi = Math.PI * 2;
+
+        // 1. Smooth Camera Preset Interpolation, Subtle Drift & Auto-Return Drag Damping
+        const preset = camPresets[currentView];
+        const responsiveZScale = container.clientWidth < 640 ? 1.45 : (container.clientWidth < 1024 ? 1.18 : 1.0);
+        const desiredPos = preset.pos.clone();
+        desiredPos.z *= responsiveZScale;
+        // Subtle organic camera drift
+        desiredPos.x += Math.sin(loopT * twoPi) * 0.16;
+        desiredPos.y += Math.cos(loopT * twoPi) * 0.08;
+
+        currentCamPos.lerp(desiredPos, 0.06);
+        currentLookAt.lerp(preset.lookAt, 0.06);
+        camera.position.copy(currentCamPos);
+        camera.lookAt(currentLookAt);
+
+        if (!isDragging) {
+            dragYaw *= 0.94;
+            dragPitch *= 0.94;
+        }
+
+        currentMouseX += (targetMouseX - currentMouseX) * 0.05;
+        currentMouseY += (targetMouseY - currentMouseY) * 0.05;
+
+        worldGroup.rotation.y = dragYaw + currentMouseX * 0.13;
+        worldGroup.rotation.x = dragPitch - currentMouseY * 0.07;
+
+        // 2. Undulate Background Topographic Contour Waves Seamlessly
+        waveLines.forEach((line) => {
+            const posAttr = line.geometry.attributes.position;
+            const { yBase, phase, amp } = line.userData;
+            for (let j = 0; j < posAttr.count; j++) {
+                const x = posAttr.getX(j);
+                const wy = yBase +
+                    Math.sin(x * 0.34 + loopT * twoPi + phase) * amp +
+                    Math.cos(x * 0.17 - loopT * twoPi) * (amp * 0.45);
+                posAttr.setY(j, wy);
+            }
+            posAttr.needsUpdate = true;
+        });
+
+        // 3. Multi-Layer GIS Vertical Scan & Suitability Filtering over Iran
+        // Scanner sweeps vertically from top GIS layer (y=1.75) down to terrain (y=0.22)
+        const scanCycle = (loopT * 2) % 1;
+        const scanY = 1.78 - scanCycle * 1.56;
+        scanPlane.position.y = scanY;
+        scanPlaneMat.opacity = 0.08 + 0.08 * Math.sin(scanCycle * Math.PI);
+
+        // Highlight each GIS constraint layer as the scanner passes through it
+        gisLayers.forEach((layer, lIdx) => {
+            const floatOffset = Math.sin(loopT * twoPi + lIdx * 1.1) * 0.035;
+            layer.position.y = layer.userData.yBase + floatOffset;
+
+            const distToScan = Math.abs(scanY - layer.position.y);
+            const activeGlow = Math.max(0, 1 - distToScan / 0.32);
+            layer.userData.borderMat.opacity = 0.32 + activeGlow * 0.58;
+        });
+
+        // Illuminate Suitable Solar PV, Onshore & Offshore Wind Zones & Spin Micro-Turbines
+        zoneMarkers.forEach((zm) => {
+            const pulse = 0.55 + 0.45 * Math.sin(loopT * twoPi * 2 + zm.phase);
+            zm.padMesh.material.opacity = 0.25 + pulse * 0.42;
+            zm.padRing.scale.setScalar(0.95 + pulse * 0.16);
+            if (zm.rotorRef) {
+                zm.rotorRef.rotation.z = -loopT * twoPi * 4 + zm.phase;
+            }
+        });
+
+        // 4. Spatial Aggregation Prism & Data Particles
+        hexPrismMesh.rotation.y = loopT * twoPi * 0.5;
+        hexEdges.rotation.y = loopT * twoPi * 0.5;
+        tensorCore.rotation.y = -loopT * twoPi;
+        tensorCore.rotation.x = Math.sin(loopT * twoPi) * 0.35;
+        innerRing.rotation.z = loopT * twoPi;
+        prismGroup.position.y = 0.2 + Math.sin(loopT * twoPi) * 0.08;
+
+        streamParticles.forEach((pm) => {
+            pm.userData.t += 0.0068;
+            if (pm.userData.t > 1) pm.userData.t -= 1;
+            const pt = pm.userData.curve.getPoint(pm.userData.t);
+            pm.position.copy(pt);
+        });
+
+        // 5. 100% Renewable Electricity System Mix Stacked Bars & Trajectory Animation
+        // 0.00 -> 0.78: Progressive rise of scenario stacks & trajectory toward 100% RE
+        // 0.78 -> 0.92: Hold 100% RE System Mix target state
+        // 0.92 -> 1.00: Smooth fade out for seamless loop restart
+        let buildRatio = 1;
+        let chartAlpha = 1;
+
+        if (loopT < 0.78) {
+            buildRatio = loopT / 0.78;
+        } else if (loopT < 0.92) {
+            buildRatio = 1;
+        } else {
+            chartAlpha = 1 - (loopT - 0.92) / 0.08;
+        }
+
+        // Staggered animation of the 4 stacked scenario columns
+        scenarioBars.forEach((bar, bIdx) => {
+            const startT = bIdx * 0.14;
+            const localProgress = Math.max(0.02, Math.min(1, (buildRatio - startT) / (1 - startT * 0.75)));
+            const eased = 1 - Math.pow(1 - localProgress, 3);
+
+            bar.offMesh.scale.y = eased;
+            bar.onMesh.scale.y = eased;
+            bar.onMesh.position.y = bar.hOff * eased;
+            bar.solMesh.scale.y = eased;
+            bar.solMesh.position.y = (bar.hOff + bar.hOn) * eased;
+            bar.frameWire.scale.y = eased;
+
+            bar.offMesh.material.opacity = 0.85 * chartAlpha;
+            bar.onMesh.material.opacity = 0.90 * chartAlpha;
+            bar.solMesh.material.opacity = 0.92 * chartAlpha;
+            bar.frameWire.material.opacity = 0.45 * chartAlpha;
+        });
+
+        // Progressive draw of 100% RE transition trajectory line
+        const ptCount = Math.max(2, Math.floor(buildRatio * trajectoryPts.length));
+        trajGeo.setDrawRange(0, ptCount);
+        trajMat.opacity = 0.95 * chartAlpha;
+
+        const tipPt = trajectoryPts[Math.min(ptCount - 1, trajectoryPts.length - 1)];
+        trajLeadCursor.position.copy(tipPt);
+        trajLeadCursor.visible = chartAlpha > 0.1;
+        trajLeadCursor.scale.setScalar(1 + 0.28 * Math.sin(elapsed * 9));
+
+        // Update live RE share readout
+        const currentShare = Math.min(100, Math.round(35 + buildRatio * 65));
+        reShareReadoutEl.textContent = `RENEWABLE SHARE: ${currentShare}%`;
+
+        chartGroup.position.y = 0.1 + Math.cos(loopT * twoPi) * 0.06;
+
+        // Sync 3D-Projected Labels & Legend
+        scene.updateMatrixWorld();
+        syncLabel(labelGisEl, anchorGis, mapStageGroup);
+        syncLabel(labelPrismEl, anchorPrism, prismGroup);
+        syncLabel(labelChartEl, anchorChart, chartGroup);
+        syncLabel(chartLegendEl, anchorLegend, chartGroup);
+
+        renderer.render(scene, camera);
+    }
+
+    // Handle Responsive Window Resize
+    window.addEventListener('resize', () => {
+        if (!container) return;
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+    });
+
+    window.dispatchEvent(new Event('resize'));
+    animate();
+};
+</script>
+</body>
+</html>

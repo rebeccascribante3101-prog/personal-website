@@ -1,0 +1,1092 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Utility-Scale Wind Turbine Aerodynamics & FEA (QBLADE) - 3D Loop</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js (r128) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono matching the portfolio aesthetic -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-navy: #0A192F;
+            --accent-mint: #64FFDA;
+            --text-slate: #8892B0;
+            --text-white: #FFFFFF;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-navy);
+            color: var(--text-white);
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+            user-select: none;
+        }
+
+        #canvas-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            outline: none;
+        }
+
+        /* Floating 3D-tracked HTML Labels */
+        .floating-label {
+            position: absolute;
+            pointer-events: none;
+            font-family: 'JetBrains Mono', monospace;
+            transform: translate(-50%, -50%);
+            transition: opacity 0.35s ease;
+            z-index: 10;
+        }
+
+        .label-tag {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 4px 10px;
+            background: rgba(10, 25, 47, 0.76);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            border: 1px solid rgba(100, 255, 218, 0.3);
+            border-radius: 6px;
+            font-size: 11px;
+            letter-spacing: 0.08em;
+            color: var(--accent-mint);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+            white-space: nowrap;
+        }
+
+        .label-sub {
+            display: block;
+            font-size: 9px;
+            color: var(--text-slate);
+            margin-top: 3px;
+            letter-spacing: 0.05em;
+            text-align: center;
+        }
+
+        .pulse-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            background-color: var(--accent-mint);
+            box-shadow: 0 0 8px var(--accent-mint);
+            animation: pulseAnim 2s infinite ease-in-out;
+        }
+
+        .pulse-dot.white {
+            background-color: var(--text-white);
+            box-shadow: 0 0 8px var(--text-white);
+        }
+
+        @keyframes pulseAnim {
+            0%, 100% { opacity: 0.4; transform: scale(0.85); }
+            50% { opacity: 1; transform: scale(1.15); }
+        }
+
+        /* Minimal UI Controls */
+        .ui-controls {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            z-index: 20;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: flex-end;
+            gap: 8px;
+        }
+
+        .ctrl-btn {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 11px;
+            color: var(--text-slate);
+            background: rgba(17, 34, 64, 0.72);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(136, 146, 176, 0.22);
+            border-radius: 6px;
+            padding: 7px 12px;
+            cursor: pointer;
+            transition: all 0.25s ease;
+        }
+
+        .ctrl-btn:hover {
+            color: var(--accent-mint);
+            border-color: rgba(100, 255, 218, 0.55);
+            background: rgba(100, 255, 218, 0.08);
+        }
+
+        .ctrl-btn.active {
+            color: var(--accent-mint);
+            border-color: rgba(100, 255, 218, 0.5);
+        }
+
+        .ui-hidden .floating-label,
+        .ui-hidden .hud-overlay {
+            opacity: 0 !important;
+        }
+
+        /* Subtle Top-Left Telemetry Header */
+        .hud-overlay {
+            position: absolute;
+            top: 22px;
+            left: 24px;
+            font-family: 'JetBrains Mono', monospace;
+            pointer-events: none;
+            transition: opacity 0.35s ease;
+            z-index: 10;
+        }
+    </style>
+</head>
+<body>
+
+<div id="canvas-container">
+    <!-- Top-Left Technical Header -->
+    <div class="hud-overlay">
+        <div class="flex items-center gap-2 text-xs tracking-widest uppercase" style="color: #64FFDA;">
+            <span>02 // WIND TURBINE AERODYNAMICS &amp; FEA — QBLADE</span>
+        </div>
+        <div class="mt-1 text-[11px]" style="color: #8892B0;">
+            GE Vernova 5.3-158 Inspired &bull; BEM Aerodynamics &bull; IEC/DIN Structural Optimization
+        </div>
+    </div>
+
+    <!-- 3D Projected Floating Labels -->
+    <div id="label-rotor" class="floating-label">
+        <div class="label-tag">
+            <span class="pulse-dot"></span>
+            <span>ROTOR 158m</span>
+        </div>
+        <span class="label-sub" id="rpm-readout">5.3 MW // 10.8 RPM</span>
+    </div>
+
+    <div id="label-stress" class="floating-label">
+        <div class="label-tag">
+            <span class="pulse-dot"></span>
+            <span>VON MISES ROOT</span>
+        </div>
+        <span class="label-sub" id="stress-readout">SPAR FEA // DLC 1.2</span>
+    </div>
+
+    <div id="label-airfoil" class="floating-label">
+        <div class="label-tag">
+            <span class="pulse-dot"></span>
+            <span>CHORD / TWIST</span>
+        </div>
+        <span class="label-sub">DU / NACA OPTIMIZATION</span>
+    </div>
+
+    <div id="label-pitch" class="floating-label">
+        <div class="label-tag" style="border-color: rgba(255,255,255,0.32); color: #FFFFFF;">
+            <span class="pulse-dot white"></span>
+            <span>PITCH CONTROL</span>
+        </div>
+        <span class="label-sub" id="power-readout">CP &rarr; RATED 5.3 MW</span>
+    </div>
+
+    <!-- Minimal Unobtrusive Controls -->
+    <div class="ui-controls">
+        <button id="btn-view-mode" class="ctrl-btn" title="Switch Camera Framing">VIEW: FULL SCENE</button>
+        <button id="btn-toggle-labels" class="ctrl-btn" title="Toggle Telemetry Labels">LABELS: ON</button>
+    </div>
+</div>
+
+<script>
+/**
+ * 3D Utility-Scale Wind Turbine Aerodynamics & Structural FEA Loop
+ * Inspired by GE Vernova 5.3-158 Cypress & QBLADE simulation workflow.
+ * Palette:
+ * - Background Navy: #0A192F
+ * - Accent Mint/Teal: #64FFDA
+ * - Crisp White: #FFFFFF
+ * - Slate Grey: #8892B0
+ */
+
+window.onload = function () {
+    const container = document.getElementById('canvas-container');
+
+    // Design Tokens
+    const COLOR_BG = 0x0A192F;
+    const COLOR_MINT = 0x64FFDA;
+    const COLOR_SLATE = 0x8892B0;
+    const COLOR_WHITE = 0xFFFFFF;
+
+    // Scene Setup
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(COLOR_BG);
+    scene.fog = new THREE.FogExp2(COLOR_BG, 0.028);
+
+    // Camera Setup
+    const camera = new THREE.PerspectiveCamera(
+        38,
+        container.clientWidth / container.clientHeight,
+        0.1,
+        120
+    );
+
+    const camTargets = {
+        full: {
+            pos: new THREE.Vector3(0.4, 1.8, 14.8),
+            lookAt: new THREE.Vector3(0.2, 0.4, 0.0)
+        },
+        blade: {
+            pos: new THREE.Vector3(-2.6, 1.4, 7.6),
+            lookAt: new THREE.Vector3(-2.3, 0.9, 0.3)
+        }
+    };
+
+    let currentViewMode = 'full';
+    const currentCamPos = camTargets.full.pos.clone();
+    const currentLookAt = camTargets.full.lookAt.clone();
+    camera.position.copy(currentCamPos);
+    camera.lookAt(currentLookAt);
+
+    // Renderer Setup
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    container.appendChild(renderer.domElement);
+
+    // Studio Lighting
+    const ambientLight = new THREE.AmbientLight(0x233554, 1.7);
+    scene.add(ambientLight);
+
+    const keyLight = new THREE.DirectionalLight(0xFFFFFF, 1.35);
+    keyLight.position.set(6, 12, 8);
+    scene.add(keyLight);
+
+    const mintRimLight = new THREE.PointLight(COLOR_MINT, 2.2, 22);
+    mintRimLight.position.set(-4.5, 2.5, 4.5);
+    scene.add(mintRimLight);
+
+    const coolBackLight = new THREE.PointLight(0x3B82F6, 1.4, 24);
+    coolBackLight.position.set(5, -2, -6);
+    scene.add(coolBackLight);
+
+    // Master World Group (supports smooth mouse parallax & drag orbit)
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    // =========================================================================
+    // 1. BACKGROUND: ISOMETRIC WIREFRAME GRID FLOOR & TOPOGRAPHIC WAVES
+    // =========================================================================
+    const bgGroup = new THREE.Group();
+    worldGroup.add(bgGroup);
+
+    // Faint Isometric 3D Wireframe Grid Floor
+    const gridHelper = new THREE.GridHelper(28, 36, 0x1E3A5F, 0x112240);
+    gridHelper.position.set(0, -3.2, -1.5);
+    gridHelper.rotation.y = Math.PI / 6;
+    gridHelper.material.transparent = true;
+    gridHelper.material.opacity = 0.42;
+    bgGroup.add(gridHelper);
+
+    // Subtle Undulating Teal/Slate Topographic Contour Waves in Far Background
+    const waveLines = [];
+    const numWaves = 11;
+    const waveSegments = 100;
+    const waveSpan = 28;
+
+    for (let i = 0; i < numWaves; i++) {
+        const pts = [];
+        const zPos = -6.0 - i * 0.45;
+        const yBase = -2.2 + i * 0.55;
+
+        for (let j = 0; j <= waveSegments; j++) {
+            const x = (j / waveSegments - 0.5) * waveSpan;
+            pts.push(new THREE.Vector3(x, yBase, zPos));
+        }
+
+        const geo = new THREE.BufferGeometry().setFromPoints(pts);
+        const mat = new THREE.LineBasicMaterial({
+            color: i % 3 === 0 ? COLOR_MINT : COLOR_SLATE,
+            transparent: true,
+            opacity: i % 3 === 0 ? 0.16 : 0.09
+        });
+
+        const line = new THREE.Line(geo, mat);
+        line.userData = {
+            yBase,
+            phase: i * 0.6,
+            amp: 0.32 + (i % 3) * 0.11
+        };
+        bgGroup.add(line);
+        waveLines.push(line);
+    }
+
+    // =========================================================================
+    // 2. LEFT / CENTER-LEFT: UTILITY-SCALE WIND TURBINE (GE VERNOVA 5.3-158)
+    // =========================================================================
+    const turbineGroup = new THREE.Group();
+    turbineGroup.position.set(-4.3, -3.2, 0.4);
+    turbineGroup.rotation.y = 0.38; // Angled gracefully toward the viewer
+    worldGroup.add(turbineGroup);
+
+    // Materials: Frosted Translucent Glass & Matte Metallic
+    const frostedShellMat = new THREE.MeshPhysicalMaterial({
+        color: 0xB8D4F0,
+        metalness: 0.08,
+        roughness: 0.24,
+        transmission: 0.68,
+        transparent: true,
+        opacity: 0.44,
+        side: THREE.DoubleSide,
+        depthWrite: false
+    });
+
+    const matteMetalMat = new THREE.MeshStandardMaterial({
+        color: 0xCBD5E1,
+        metalness: 0.78,
+        roughness: 0.28
+    });
+
+    const wireDetailMat = new THREE.LineBasicMaterial({
+        color: COLOR_SLATE,
+        transparent: true,
+        opacity: 0.26
+    });
+
+    // Tower (Slender tapered utility-scale tubular tower)
+    const towerHeight = 4.3;
+    const towerGeo = new THREE.CylinderGeometry(0.11, 0.23, towerHeight, 32);
+    const towerMesh = new THREE.Mesh(towerGeo, frostedShellMat);
+    towerMesh.position.y = towerHeight / 2;
+    turbineGroup.add(towerMesh);
+
+    const towerWire = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.CylinderGeometry(0.112, 0.232, towerHeight, 16, 6)),
+        wireDetailMat
+    );
+    towerWire.position.y = towerHeight / 2;
+    turbineGroup.add(towerWire);
+
+    // Base Flange Ring
+    const baseRing = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.12, 32), matteMetalMat);
+    baseRing.position.y = 0.06;
+    turbineGroup.add(baseRing);
+
+    // Nacelle Assembly at Tower Top
+    const nacelleGroup = new THREE.Group();
+    nacelleGroup.position.set(0, towerHeight + 0.12, 0);
+    turbineGroup.add(nacelleGroup);
+
+    const nacelleBox = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.34, 0.88), frostedShellMat);
+    nacelleBox.position.set(0, 0.04, -0.12);
+    nacelleGroup.add(nacelleBox);
+
+    const nacelleEdges = new THREE.LineSegments(
+        new THREE.EdgesGeometry(new THREE.BoxGeometry(0.365, 0.345, 0.885)),
+        new THREE.LineBasicMaterial({ color: COLOR_MINT, transparent: true, opacity: 0.25 })
+    );
+    nacelleEdges.position.copy(nacelleBox.position);
+    nacelleGroup.add(nacelleEdges);
+
+    // Internal Generator Core inside Nacelle
+    const genCore = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.11, 0.11, 0.52, 20),
+        new THREE.MeshStandardMaterial({
+            color: COLOR_MINT,
+            emissive: COLOR_MINT,
+            emissiveIntensity: 0.45,
+            roughness: 0.3
+        })
+    );
+    genCore.rotation.x = Math.PI / 2;
+    genCore.position.set(0, 0.04, -0.1);
+    nacelleGroup.add(genCore);
+
+    // Rotor Hub Assembly (Rotates around Z axis)
+    const rotorHubGroup = new THREE.Group();
+    rotorHubGroup.position.set(0, 0.04, 0.42);
+    nacelleGroup.add(rotorHubGroup);
+
+    // Aerodynamic Nose Cone (Spinner)
+    const noseGeo = new THREE.ConeGeometry(0.19, 0.44, 32);
+    noseGeo.rotateX(Math.PI / 2);
+    const noseMesh = new THREE.Mesh(noseGeo, matteMetalMat);
+    noseMesh.position.z = 0.16;
+    rotorHubGroup.add(noseMesh);
+
+    // Helper: Generate Parametric Twisted & Tapered Aerodynamic Blade Geometry
+    function createAerodynamicBladeGeometry(bladeLength) {
+        const radialSegs = 28;
+        const profileSegs = 18;
+        const positions = [];
+        const indices = [];
+
+        for (let i = 0; i <= radialSegs; i++) {
+            const u = i / radialSegs; // 0 = root, 1 = tip
+            const r = 0.14 + u * bladeLength;
+
+            // Realistic utility-scale chord distribution (cylindrical root -> max chord at ~22% -> slender tip)
+            let chord;
+            if (u < 0.22) {
+                const t = u / 0.22;
+                chord = 0.13 + Math.sin(t * Math.PI * 0.5) * 0.19;
+            } else {
+                const t = (u - 0.22) / 0.78;
+                chord = 0.32 * (1 - 0.84 * Math.pow(t, 1.15));
+            }
+
+            // Twist angle distribution (high twist ~14 deg near root -> ~0 deg at tip)
+            const twist = (1 - Math.pow(u, 0.65)) * 0.32;
+
+            // Thickness-to-chord ratio (circular root -> thin aerodynamic airfoil at tip)
+            const thicknessRatio = 0.95 * Math.pow(1 - u, 1.8) + 0.12;
+
+            for (let j = 0; j <= profileSegs; j++) {
+                const theta = (j / profileSegs) * Math.PI * 2;
+                // Airfoil-like cross section (cambered teardrop)
+                const px = Math.cos(theta) * (chord * 0.5);
+                const camber = (1 - Math.cos(theta)) * 0.04 * chord * (u > 0.15 ? 1 : 0);
+                const taperTrail = px > 0 ? (1 - 0.35 * (px / (chord * 0.5))) : 1;
+                const pz = Math.sin(theta) * (chord * 0.5 * thicknessRatio * taperTrail) + camber;
+
+                // Apply aerodynamic twist around spanwise Y-axis
+                const rx = px * Math.cos(twist) - pz * Math.sin(twist);
+                const rz = px * Math.sin(twist) + pz * Math.cos(twist);
+
+                // Slight pre-bend forward into wind
+                const preBendZ = Math.pow(u, 2.2) * 0.09;
+
+                positions.push(rx, r, rz + preBendZ);
+            }
+        }
+
+        const ringStride = profileSegs + 1;
+        for (let i = 0; i < radialSegs; i++) {
+            for (let j = 0; j < profileSegs; j++) {
+                const a = i * ringStride + j;
+                const b = (i + 1) * ringStride + j;
+                const c = (i + 1) * ringStride + (j + 1);
+                const d = i * ringStride + (j + 1);
+                indices.push(a, b, d);
+                indices.push(b, c, d);
+            }
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        return geo;
+    }
+
+    const bladeLength = 2.75;
+    const sharedBladeGeo = createAerodynamicBladeGeometry(bladeLength);
+    const sharedBladeWireGeo = new THREE.EdgesGeometry(sharedBladeGeo, 24);
+
+    // Create 3 Blades with Internal Structural Spar & Dynamic Root Von Mises Stress Glow
+    const bladeGroups = [];
+    const rootStressMeshes = [];
+
+    for (let b = 0; b < 3; b++) {
+        const bPivot = new THREE.Group();
+        bPivot.rotation.z = (b * Math.PI * 2) / 3;
+        rotorHubGroup.add(bPivot);
+
+        // Pitchable Blade Sub-Group (rotates around spanwise Y-axis for pitch control)
+        const bladePitchGroup = new THREE.Group();
+        bPivot.add(bladePitchGroup);
+
+        // Translucent Frosted Blade Shell
+        const bladeMesh = new THREE.Mesh(sharedBladeGeo, frostedShellMat);
+        bladePitchGroup.add(bladeMesh);
+
+        // Crisp Subtle Airfoil Mesh Lines
+        const bladeWire = new THREE.LineSegments(
+            sharedBladeWireGeo,
+            new THREE.LineBasicMaterial({ color: COLOR_WHITE, transparent: true, opacity: 0.16 })
+        );
+        bladePitchGroup.add(bladeWire);
+
+        // Internal Structural Spar / Shear Web Wireframe
+        const sparPts = [
+            new THREE.Vector3(0, 0.15, 0),
+            new THREE.Vector3(0, bladeLength * 0.96, 0.07)
+        ];
+        const sparLine = new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints(sparPts),
+            new THREE.LineBasicMaterial({ color: COLOR_MINT, transparent: true, opacity: 0.55 })
+        );
+        bladePitchGroup.add(sparLine);
+
+        // Root Von Mises Stress Concentration Zone (Glowing Mint-Teal Structural Core near Root)
+        const stressGeo = new THREE.CylinderGeometry(0.032, 0.068, bladeLength * 0.36, 16);
+        stressGeo.translate(0, 0.16 + (bladeLength * 0.36) / 2, 0);
+        const stressMat = new THREE.MeshStandardMaterial({
+            color: COLOR_MINT,
+            emissive: COLOR_MINT,
+            emissiveIntensity: 0.9,
+            transparent: true,
+            opacity: 0.85,
+            roughness: 0.2
+        });
+        const stressMesh = new THREE.Mesh(stressGeo, stressMat);
+        bladePitchGroup.add(stressMesh);
+
+        // Root Structural Stress Rings (FEA Element Highlights)
+        for (let rIdx = 0; rIdx < 3; rIdx++) {
+            const ringY = 0.26 + rIdx * 0.24;
+            const ringRad = 0.085 - rIdx * 0.012;
+            const sRing = new THREE.Mesh(
+                new THREE.TorusGeometry(ringRad, 0.008, 8, 24),
+                new THREE.MeshBasicMaterial({ color: COLOR_MINT, transparent: true, opacity: 0.65 })
+            );
+            sRing.rotation.x = Math.PI / 2;
+            sRing.position.y = ringY;
+            bladePitchGroup.add(sRing);
+        }
+
+        bladeGroups.push(bladePitchGroup);
+        rootStressMeshes.push(stressMesh);
+    }
+
+    // =========================================================================
+    // 2B. AERODYNAMIC AIRFLOW STREAMLINES PASSING THROUGH ROTOR PLANE
+    // =========================================================================
+    const airflowGroup = new THREE.Group();
+    airflowGroup.position.copy(turbineGroup.position);
+    airflowGroup.rotation.copy(turbineGroup.rotation);
+    worldGroup.add(airflowGroup);
+
+    const streamCount = 16;
+    const airflowParticles = [];
+
+    for (let s = 0; s < streamCount; s++) {
+        const angle = (s / streamCount) * Math.PI * 2;
+        const radius = 0.65 + (s % 4) * 0.52;
+        const yOff = towerHeight + 0.16 + Math.sin(angle) * radius;
+        const xOff = Math.cos(angle) * radius;
+
+        // Streamline curve deflecting slightly outward (streamtube expansion) after rotor plane (z = 0.42)
+        const curve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(xOff, yOff, 3.4),
+            new THREE.Vector3(xOff, yOff, 1.2),
+            new THREE.Vector3(xOff * 1.04, yOff + 0.03, 0.3),
+            new THREE.Vector3(xOff * 1.16, yOff + 0.08, -1.4),
+            new THREE.Vector3(xOff * 1.22, yOff + 0.1, -3.4)
+        ]);
+
+        const streamGeo = new THREE.BufferGeometry().setFromPoints(curve.getPoints(36));
+        const streamLine = new THREE.Line(
+            streamGeo,
+            new THREE.LineBasicMaterial({
+                color: COLOR_MINT,
+                transparent: true,
+                opacity: 0.14
+            })
+        );
+        airflowGroup.add(streamLine);
+
+        // Moving Glowing Airflow Particle along Streamline
+        const pMesh = new THREE.Mesh(
+            new THREE.SphereGeometry(0.035, 8, 8),
+            new THREE.MeshBasicMaterial({ color: COLOR_MINT })
+        );
+        pMesh.userData = {
+            curve,
+            t: (s / streamCount),
+            speed: 0.22 + (s % 3) * 0.04
+        };
+        airflowGroup.add(pMesh);
+        airflowParticles.push(pMesh);
+    }
+
+    // =========================================================================
+    // 3. CENTER-RIGHT: FLOATING AIRFOIL CROSS-SECTION STACK (CHORD & TWIST)
+    // =========================================================================
+    const airfoilStackGroup = new THREE.Group();
+    airfoilStackGroup.position.set(-0.15, 0.15, 0.35);
+    worldGroup.add(airfoilStackGroup);
+
+    // Helper: Create 2D Airfoil Outline Points (DU / NACA style)
+    function createAirfoilPoints(chord, thickness, camber) {
+        const pts = [];
+        const steps = 48;
+        for (let i = 0; i <= steps; i++) {
+            const beta = (i / steps) * Math.PI * 2;
+            const xc = 0.5 * (1 + Math.cos(beta)); // 1 (TE) -> 0 (LE) -> 1 (TE)
+            // Classic NACA 4-digit thickness distribution
+            const yt = 5 * thickness * (
+                0.2969 * Math.sqrt(xc) -
+                0.1260 * xc -
+                0.3516 * Math.pow(xc, 2) +
+                0.2843 * Math.pow(xc, 3) -
+                0.1015 * Math.pow(xc, 4)
+            );
+            const sign = i <= steps / 2 ? 1 : -1;
+            const yc = camber * Math.sin(xc * Math.PI);
+
+            const x = (xc - 0.35) * chord; // Center near quarter-chord aerodynamic center
+            const z = (yc + sign * yt) * chord;
+            pts.push(new THREE.Vector3(x, 0, z));
+        }
+        return pts;
+    }
+
+    const airfoilLayers = [];
+    const numAirfoils = 5;
+
+    // Central Pitch Axis Line running vertically through the airfoil stack
+    const axisLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(0, -1.75, 0),
+            new THREE.Vector3(0, 1.75, 0)
+        ]),
+        new THREE.LineBasicMaterial({ color: COLOR_SLATE, transparent: true, opacity: 0.35 })
+    );
+    airfoilStackGroup.add(axisLine);
+
+    for (let i = 0; i < numAirfoils; i++) {
+        const frac = i / (numAirfoils - 1); // 0 = root section, 1 = tip section
+        const yPos = -1.35 + frac * 2.7;
+        const chord = 1.65 * (1 - 0.52 * frac);
+        const thickness = 0.28 * (1 - 0.58 * frac);
+        const baseTwist = (1 - frac) * 0.42;
+
+        const sectionGroup = new THREE.Group();
+        sectionGroup.position.set(0, yPos, 0);
+        sectionGroup.rotation.x = 0.28; // Tilted slightly toward viewer so airfoil shape is clearly legible
+        sectionGroup.rotation.y = baseTwist;
+
+        const pts = createAirfoilPoints(chord, thickness, 0.04);
+        const outlineGeo = new THREE.BufferGeometry().setFromPoints(pts);
+
+        // Glowing Mint-Teal Airfoil Contour
+        const outlineMat = new THREE.LineBasicMaterial({
+            color: i === numAirfoils - 1 || i === 0 ? COLOR_MINT : COLOR_WHITE,
+            transparent: true,
+            opacity: 0.85
+        });
+        const outlineLine = new THREE.Line(outlineGeo, outlineMat);
+        sectionGroup.add(outlineLine);
+
+        // Subtle Chord Line inside Airfoil
+        const chordLine = new THREE.Line(
+            new THREE.BufferGeometry().setFromPoints([
+                new THREE.Vector3(-0.35 * chord, 0, 0),
+                new THREE.Vector3(0.65 * chord, 0, 0)
+            ]),
+            new THREE.LineBasicMaterial({ color: COLOR_MINT, transparent: true, opacity: 0.3 })
+        );
+        sectionGroup.add(chordLine);
+
+        // Quarter-Chord Aerodynamic Center Node
+        const acDot = new THREE.Mesh(
+            new THREE.SphereGeometry(0.032, 10, 10),
+            new THREE.MeshBasicMaterial({ color: COLOR_MINT })
+        );
+        sectionGroup.add(acDot);
+
+        sectionGroup.userData = { baseTwist, frac, yBase: yPos };
+        airfoilStackGroup.add(sectionGroup);
+        airfoilLayers.push(sectionGroup);
+    }
+
+    // =========================================================================
+    // 4. RIGHT: HOLOGRAPHIC 3D POWER CURVE & PITCH CONTROL CHART
+    // =========================================================================
+    const chartGroup = new THREE.Group();
+    chartGroup.position.set(3.95, 0.15, 0.3);
+    chartGroup.rotation.y = -0.24;
+    worldGroup.add(chartGroup);
+
+    const chartW = 3.5;
+    const chartH = 2.55;
+
+    // Translucent Glass Backing Panel
+    const panelGeo = new THREE.PlaneGeometry(chartW + 0.5, chartH + 0.5);
+    const panelMesh = new THREE.Mesh(
+        panelGeo,
+        new THREE.MeshBasicMaterial({
+            color: 0x112240,
+            transparent: true,
+            opacity: 0.34,
+            side: THREE.DoubleSide
+        })
+    );
+    panelMesh.position.z = -0.05;
+    chartGroup.add(panelMesh);
+
+    const panelBorder = new THREE.LineSegments(
+        new THREE.EdgesGeometry(panelGeo),
+        new THREE.LineBasicMaterial({ color: COLOR_MINT, transparent: true, opacity: 0.25 })
+    );
+    panelBorder.position.z = -0.04;
+    chartGroup.add(panelBorder);
+
+    // Chart Axes (#8892B0 Slate Grey)
+    const axesLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(-chartW / 2, chartH / 2, 0),
+            new THREE.Vector3(-chartW / 2, -chartH / 2, 0),
+            new THREE.Vector3(chartW / 2, -chartH / 2, 0)
+        ]),
+        new THREE.LineBasicMaterial({ color: COLOR_SLATE, transparent: true, opacity: 0.7 })
+    );
+    chartGroup.add(axesLine);
+
+    // Horizontal Rated Power Reference Line (5.3 MW Plateau)
+    const ratedY = chartH / 2 - 0.38;
+    const ratedRefLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints([
+            new THREE.Vector3(-chartW / 2, ratedY, 0),
+            new THREE.Vector3(chartW / 2, ratedY, 0)
+        ]),
+        new THREE.LineBasicMaterial({ color: COLOR_MINT, transparent: true, opacity: 0.28 })
+    );
+    chartGroup.add(ratedRefLine);
+
+    // Generate Wind Turbine Power Curve (Region 2 Cubic Cp Ramp -> Region 3 Pitch-Regulated Plateau)
+    const totalPts = 120;
+    const ratedSplitIdx = 68; // Wind speed reaches rated 5.3 MW here; pitch control activates
+
+    const region2Points = []; // Crisp White (#FFFFFF)
+    const region3Points = []; // Glowing Mint-Teal (#64FFDA)
+
+    function evaluatePowerCurveY(t) {
+        const yMin = -chartH / 2 + 0.2;
+        const yMax = ratedY;
+        const span = yMax - yMin;
+
+        if (t < 0.12) {
+            // Below cut-in wind speed (3 m/s)
+            return yMin;
+        } else if (t <= 0.57) {
+            // Region 2: Aerodynamic Cp optimization (smooth S-curve / cubic wind power ramp)
+            const u = (t - 0.12) / (0.57 - 0.12);
+            const smoothCubic = u * u * (3 - 2 * u);
+            return yMin + smoothCubic * span;
+        } else {
+            // Region 3: Active Pitch Control maintaining constant 5.3 MW rated power
+            return yMax;
+        }
+    }
+
+    for (let i = 0; i <= ratedSplitIdx; i++) {
+        const t = i / totalPts;
+        const x = -chartW / 2 + t * chartW;
+        const y = evaluatePowerCurveY(t);
+        region2Points.push(new THREE.Vector3(x, y, 0.03));
+    }
+
+    for (let i = ratedSplitIdx; i <= totalPts; i++) {
+        const t = i / totalPts;
+        const x = -chartW / 2 + t * chartW;
+        const y = evaluatePowerCurveY(t);
+        region3Points.push(new THREE.Vector3(x, y, 0.03));
+    }
+
+    // Region 2 Curve (White)
+    const reg2Geo = new THREE.BufferGeometry().setFromPoints(region2Points);
+    const reg2Mat = new THREE.LineBasicMaterial({ color: COLOR_WHITE, transparent: true, opacity: 1 });
+    const reg2Line = new THREE.Line(reg2Geo, reg2Mat);
+    chartGroup.add(reg2Line);
+
+    // Region 3 Pitch-Regulated Plateau Curve (Mint-Teal)
+    const reg3Geo = new THREE.BufferGeometry().setFromPoints(region3Points);
+    const reg3Mat = new THREE.LineBasicMaterial({ color: COLOR_MINT, transparent: true, opacity: 1 });
+    const reg3Line = new THREE.Line(reg3Geo, reg3Mat);
+    chartGroup.add(reg3Line);
+
+    // Subtle Shaded Area Under Pitch-Controlled Plateau
+    const plateauVerts = [];
+    const yFloor = -chartH / 2 + 0.2;
+    for (let i = 0; i < region3Points.length - 1; i++) {
+        const p1 = region3Points[i];
+        const p2 = region3Points[i + 1];
+        plateauVerts.push(p1.x, p1.y, 0.01, p1.x, yFloor, 0.01, p2.x, p2.y, 0.01);
+        plateauVerts.push(p2.x, p2.y, 0.01, p1.x, yFloor, 0.01, p2.x, yFloor, 0.01);
+    }
+    const plateauGeo = new THREE.BufferGeometry();
+    plateauGeo.setAttribute('position', new THREE.Float32BufferAttribute(plateauVerts, 3));
+    const plateauMat = new THREE.MeshBasicMaterial({
+        color: COLOR_MINT,
+        transparent: true,
+        opacity: 0.11,
+        side: THREE.DoubleSide
+    });
+    chartGroup.add(new THREE.Mesh(plateauGeo, plateauMat));
+
+    // Glowing Tracking Cursor Spheres
+    const markerGeo = new THREE.SphereGeometry(0.072, 16, 16);
+    const whiteCursor = new THREE.Mesh(markerGeo, new THREE.MeshBasicMaterial({ color: COLOR_WHITE }));
+    chartGroup.add(whiteCursor);
+
+    const mintCursor = new THREE.Mesh(markerGeo, new THREE.MeshBasicMaterial({ color: COLOR_MINT }));
+    chartGroup.add(mintCursor);
+
+    // =========================================================================
+    // 5. INTERACTIVITY: MOUSE PARALLAX, DRAG ORBIT & UI BUTTONS
+    // =========================================================================
+    let targetMouseX = 0;
+    let targetMouseY = 0;
+    let currentMouseX = 0;
+    let currentMouseY = 0;
+
+    let isDragging = false;
+    let prevPointerX = 0;
+    let prevPointerY = 0;
+    let userYaw = 0;
+    let userPitch = 0;
+
+    function handlePointerMove(clientX, clientY) {
+        targetMouseX = (clientX / window.innerWidth) * 2 - 1;
+        targetMouseY = -(clientY / window.innerHeight) * 2 + 1;
+
+        if (isDragging) {
+            const dx = clientX - prevPointerX;
+            const dy = clientY - prevPointerY;
+            userYaw = Math.max(-0.6, Math.min(0.6, userYaw + dx * 0.005));
+            userPitch = Math.max(-0.3, Math.min(0.3, userPitch + dy * 0.004));
+            prevPointerX = clientX;
+            prevPointerY = clientY;
+        }
+    }
+
+    window.addEventListener('mousemove', (e) => handlePointerMove(e.clientX, e.clientY));
+    window.addEventListener('mousedown', (e) => {
+        if (e.target.tagName === 'BUTTON') return;
+        isDragging = true;
+        prevPointerX = e.clientX;
+        prevPointerY = e.clientY;
+    });
+    window.addEventListener('mouseup', () => { isDragging = false; });
+
+    window.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) {
+            isDragging = true;
+            prevPointerX = e.touches[0].clientX;
+            prevPointerY = e.touches[0].clientY;
+        }
+    }, { passive: true });
+    window.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 1) {
+            handlePointerMove(e.touches[0].clientX, e.touches[0].clientY);
+        }
+    }, { passive: true });
+    window.addEventListener('touchend', () => { isDragging = false; });
+
+    // Button: Switch View Mode (FULL SCENE / BLADE FOCUS)
+    const btnViewMode = document.getElementById('btn-view-mode');
+    btnViewMode.addEventListener('click', () => {
+        currentViewMode = currentViewMode === 'full' ? 'blade' : 'full';
+        btnViewMode.textContent = currentViewMode === 'full' ? 'VIEW: FULL SCENE' : 'VIEW: BLADE FOCUS';
+        btnViewMode.classList.toggle('active', currentViewMode === 'blade');
+        // Reset manual drag offset smoothly when switching presets
+        userYaw = 0;
+        userPitch = 0;
+    });
+
+    // Button: Toggle Labels
+    const btnToggleLabels = document.getElementById('btn-toggle-labels');
+    btnToggleLabels.addEventListener('click', () => {
+        container.classList.toggle('ui-hidden');
+        const hidden = container.classList.contains('ui-hidden');
+        btnToggleLabels.textContent = hidden ? 'LABELS: OFF' : 'LABELS: ON';
+    });
+
+    // =========================================================================
+    // 6. 3D-TO-2D FLOATING LABEL PROJECTION
+    // =========================================================================
+    const labelRotorEl = document.getElementById('label-rotor');
+    const labelStressEl = document.getElementById('label-stress');
+    const labelAirfoilEl = document.getElementById('label-airfoil');
+    const labelPitchEl = document.getElementById('label-pitch');
+    const stressReadoutEl = document.getElementById('stress-readout');
+    const powerReadoutEl = document.getElementById('power-readout');
+
+    const anchorRotor = new THREE.Vector3(0, towerHeight + 3.25, 0.4);
+    const anchorStress = new THREE.Vector3(0.75, towerHeight + 0.65, 0.5);
+    const anchorAirfoil = new THREE.Vector3(0, -1.95, 0);
+    const anchorPitch = new THREE.Vector3(0.45, -1.65, 0);
+
+    function updateLabelPosition(el, localPos, parentObj) {
+        const worldPos = localPos.clone().applyMatrix4(parentObj.matrixWorld);
+        worldPos.project(camera);
+        const x = (worldPos.x * 0.5 + 0.5) * container.clientWidth;
+        const y = (-(worldPos.y * 0.5) + 0.5) * container.clientHeight;
+        el.style.left = `${x}px`;
+        el.style.top = `${y}px`;
+    }
+
+    // =========================================================================
+    // 7. SEAMLESS 9-SECOND ANIMATION LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+    const loopDuration = 9.0; // Exact 9-second seamless cycle
+
+    function animate() {
+        requestAnimationFrame(animate);
+
+        const elapsed = clock.getElapsedTime();
+        const loopT = (elapsed % loopDuration) / loopDuration; // [0, 1)
+        const twoPi = Math.PI * 2;
+
+        // 1. Smooth Camera Preset Interpolation & Mouse Parallax
+        const targetPreset = camTargets[currentViewMode];
+        const responsiveZScale = container.clientWidth < 640 ? 1.42 : (container.clientWidth < 1024 ? 1.18 : 1.0);
+        const desiredCamPos = targetPreset.pos.clone();
+        desiredCamPos.z *= responsiveZScale;
+
+        currentCamPos.lerp(desiredCamPos, 0.055);
+        currentLookAt.lerp(targetPreset.lookAt, 0.055);
+
+        camera.position.copy(currentCamPos);
+        camera.lookAt(currentLookAt);
+
+        currentMouseX += (targetMouseX - currentMouseX) * 0.05;
+        currentMouseY += (targetMouseY - currentMouseY) * 0.05;
+
+        worldGroup.rotation.y = userYaw + currentMouseX * 0.13;
+        worldGroup.rotation.x = userPitch - currentMouseY * 0.07;
+
+        // 2. Undulate Topographic Contour Waves Seamlessly
+        waveLines.forEach((line) => {
+            const posAttr = line.geometry.attributes.position;
+            const { yBase, phase, amp } = line.userData;
+            for (let j = 0; j < posAttr.count; j++) {
+                const x = posAttr.getX(j);
+                const wy = yBase +
+                    Math.sin(x * 0.32 + loopT * twoPi + phase) * amp +
+                    Math.cos(x * 0.16 - loopT * twoPi) * (amp * 0.45);
+                posAttr.setY(j, wy);
+            }
+            posAttr.needsUpdate = true;
+        });
+
+        // 3. Utility-Scale Rotor Rotation (2 full revolutions per 9s loop -> seamless)
+        const rotorAngle = -loopT * twoPi * 2;
+        rotorHubGroup.rotation.z = rotorAngle;
+
+        // Blade Pitch Angle Feathering in sync with Power Curve Region 3
+        const pitchWave = Math.max(0, Math.sin((loopT - 0.35) * twoPi)) * 0.24;
+        bladeGroups.forEach((bGroup, idx) => {
+            bGroup.rotation.y = pitchWave;
+
+            // Cyclic 1P/3P Aerodynamic & Gravitational Root Von Mises Stress Pulse
+            const bladeAzimuth = rotorAngle + (idx * twoPi) / 3;
+            const stressCycle = 0.72 + 0.28 * Math.sin(bladeAzimuth);
+            rootStressMeshes[idx].material.emissiveIntensity = 0.55 + stressCycle * 0.85;
+        });
+
+        // Update live stress telemetry readout
+        const liveMpa = (68 + 14 * Math.sin(loopT * twoPi * 3)).toFixed(1);
+        stressReadoutEl.textContent = `VON MISES: ${liveMpa} MPa`;
+
+        // 4. Airflow Streamline Particles Moving Through Rotor
+        airflowParticles.forEach((p) => {
+            p.userData.t += 0.0055;
+            if (p.userData.t > 1) p.userData.t -= 1;
+            const pt = p.userData.curve.getPoint(p.userData.t);
+            p.position.copy(pt);
+        });
+
+        // 5. Floating Airfoil Stack: Gentle Harmonic Twist & Chord Oscillation
+        airfoilStackGroup.position.y = 0.15 + Math.sin(loopT * twoPi) * 0.11;
+        airfoilLayers.forEach((layer) => {
+            const { baseTwist, frac } = layer.userData;
+            layer.rotation.y = baseTwist + Math.sin(loopT * twoPi + frac * 1.4) * 0.16;
+        });
+
+        // 6. Holographic Power Curve & Pitch Control Progressive Draw (9s Loop)
+        // 0.00 -> 0.45: Draw White Region 2 Aerodynamic Cp Ramp
+        // 0.45 -> 0.80: Draw Mint-Teal Region 3 Pitch-Regulated 5.3 MW Plateau
+        // 0.80 -> 0.92: Hold Rated Plateau
+        // 0.92 -> 1.00: Smooth Fade Out for Seamless Loop
+        let reg2Ratio = 1;
+        let reg3Ratio = 1;
+        let chartAlpha = 1;
+
+        if (loopT < 0.45) {
+            reg2Ratio = loopT / 0.45;
+            reg3Ratio = 0;
+            const mw = (5.3 * Math.pow(reg2Ratio, 1.8)).toFixed(2);
+            powerReadoutEl.textContent = `REGION 2 // ${mw} MW`;
+        } else if (loopT < 0.80) {
+            reg2Ratio = 1;
+            reg3Ratio = (loopT - 0.45) / 0.35;
+            powerReadoutEl.textContent = `PITCH ACTIVE // 5.30 MW`;
+        } else if (loopT < 0.92) {
+            reg2Ratio = 1;
+            reg3Ratio = 1;
+            powerReadoutEl.textContent = `RATED // 5.30 MW`;
+        } else {
+            chartAlpha = 1 - (loopT - 0.92) / 0.08;
+        }
+
+        const r2Count = Math.max(2, Math.floor(reg2Ratio * region2Points.length));
+        reg2Geo.setDrawRange(0, r2Count);
+
+        const r3Count = reg3Ratio > 0 ? Math.max(2, Math.floor(reg3Ratio * region3Points.length)) : 0;
+        reg3Geo.setDrawRange(0, r3Count);
+
+        reg2Mat.opacity = chartAlpha;
+        reg3Mat.opacity = chartAlpha;
+        plateauMat.opacity = 0.11 * reg3Ratio * chartAlpha;
+
+        // Sync Cursor Markers
+        const tip2 = region2Points[Math.min(r2Count - 1, region2Points.length - 1)];
+        whiteCursor.position.copy(tip2);
+        whiteCursor.visible = chartAlpha > 0.1;
+
+        if (r3Count > 1) {
+            const tip3 = region3Points[Math.min(r3Count - 1, region3Points.length - 1)];
+            mintCursor.position.copy(tip3);
+            mintCursor.visible = chartAlpha > 0.1;
+            const pulse = 1 + 0.32 * Math.sin(elapsed * 8);
+            mintCursor.scale.set(pulse, pulse, pulse);
+        } else {
+            mintCursor.visible = false;
+        }
+
+        chartGroup.position.y = 0.15 + Math.cos(loopT * twoPi) * 0.08;
+
+        // Sync 3D-Projected Labels
+        scene.updateMatrixWorld();
+        updateLabelPosition(labelRotorEl, anchorRotor, turbineGroup);
+        updateLabelPosition(labelStressEl, anchorStress, turbineGroup);
+        updateLabelPosition(labelAirfoilEl, anchorAirfoil, airfoilStackGroup);
+        updateLabelPosition(labelPitchEl, anchorPitch, chartGroup);
+
+        renderer.render(scene, camera);
+    }
+
+    // Responsive Resize Handler
+    window.addEventListener('resize', () => {
+        if (!container) return;
+        const w = container.clientWidth;
+        const h = container.clientHeight;
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+    });
+
+    window.dispatchEvent(new Event('resize'));
+    animate();
+};
+</script>
+</body>
+</html>

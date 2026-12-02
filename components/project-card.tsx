@@ -28,8 +28,8 @@ export function ProjectCard({
 
   useEffect(() => {
     const video = videoRef.current;
-    if (!video || !videoSource || prefersReducedMotion === null) return;
-    if (!isExpanded || prefersReducedMotion) {
+    if (!video || !videoSource) return;
+    if (!isExpanded) {
       video.pause();
       return;
     }
@@ -43,7 +43,7 @@ export function ProjectCard({
       }
       console.error("Could not autoplay the BESS animation.", error);
     });
-  }, [isExpanded, prefersReducedMotion, videoSource]);
+  }, [isExpanded, videoSource]);
 
   return (
     <ScrollReveal className="project-reveal" delay={delay}>
@@ -82,7 +82,16 @@ export function ProjectCard({
                 }}
               >
                 <div className="project-media">
-                  {"video" in project ? (
+                  {"animation" in project ? (
+                    <iframe
+                      className="project-animation"
+                      loading="lazy"
+                      referrerPolicy="no-referrer"
+                      sandbox="allow-scripts"
+                      src={project.animation}
+                      title={`Animation: ${project.title}`}
+                    />
+                  ) : "video" in project ? (
                     <video
                       aria-label={`Animation: ${project.title}`}
                       className="project-image project-video"
