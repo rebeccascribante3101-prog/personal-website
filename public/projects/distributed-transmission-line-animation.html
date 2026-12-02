@@ -49,6 +49,12 @@
             outline: none;
         }
 
+        .floating-label,
+        .ui-controls,
+        .chart-legend {
+            display: none !important;
+        }
+
         /* Floating 3D-tracked HTML Monospace Labels */
         .floating-label {
             position: absolute;
@@ -149,12 +155,19 @@
         /* Top-Left Telemetry Header */
         .hud-overlay {
             position: absolute;
-            top: 22px;
-            left: 24px;
+            top: 12px;
+            left: 16px;
+            right: 16px;
             font-family: 'JetBrains Mono', monospace;
             pointer-events: none;
             transition: opacity 0.35s ease;
             z-index: 10;
+        }
+
+        .hud-overlay > div:first-child,
+        .hud-overlay > div:nth-child(2) {
+            font-size: 8px !important;
+            line-height: 1.4;
         }
 
         /* Oscilloscope Legend Overlay */
@@ -279,7 +292,7 @@ window.onload = function () {
 
     // Camera Setup & View Presets
     const camera = new THREE.PerspectiveCamera(
-        38,
+        32,
         container.clientWidth / container.clientHeight,
         0.1,
         120
@@ -287,8 +300,8 @@ window.onload = function () {
 
     const camPresets = {
         overview: {
-            pos: new THREE.Vector3(0.0, 2.1, 14.2),
-            lookAt: new THREE.Vector3(0.0, 0.05, 0.0)
+            pos: new THREE.Vector3(0.0, 2.1, 11.2),
+            lookAt: new THREE.Vector3(0.0, 0.85, 0.0)
         },
         waveFocus: {
             pos: new THREE.Vector3(-2.6, 1.55, 7.6),
@@ -941,7 +954,7 @@ window.onload = function () {
 
         // 1. Smooth Camera Preset Interpolation + Auto-Return Drag Damping
         const preset = camPresets[currentView];
-        const responsiveZScale = container.clientWidth < 640 ? 1.45 : (container.clientWidth < 1024 ? 1.18 : 1.0);
+        const responsiveZScale = container.clientWidth < 640 ? 1.1 : (container.clientWidth < 1024 ? 1.02 : 1.0);
         const desiredPos = preset.pos.clone();
         desiredPos.z *= responsiveZScale;
 

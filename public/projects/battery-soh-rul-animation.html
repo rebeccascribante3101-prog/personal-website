@@ -49,6 +49,12 @@
             outline: none;
         }
 
+        .floating-label,
+        .ui-controls,
+        .chart-legend {
+            display: none !important;
+        }
+
         /* Floating 3D-tracked HTML Labels */
         .floating-label {
             position: absolute;
@@ -141,12 +147,19 @@
         /* Subtle corner telemetry indicator */
         .hud-overlay {
             position: absolute;
-            top: 22px;
-            left: 24px;
+            top: 12px;
+            left: 16px;
+            right: 16px;
             font-family: 'JetBrains Mono', monospace;
             pointer-events: none;
             transition: opacity 0.4s ease;
             z-index: 10;
+        }
+
+        .hud-overlay > div:first-child,
+        .hud-overlay > div:nth-child(2) {
+            font-size: 8px !important;
+            line-height: 1.4;
         }
     </style>
 </head>
@@ -232,14 +245,14 @@ window.onload = function () {
 
     // Camera Setup
     const camera = new THREE.PerspectiveCamera(
-        38,
+        32,
         container.clientWidth / container.clientHeight,
         0.1,
         100
     );
     const defaultCamPos = new THREE.Vector3(0, 2.2, 13.5);
     camera.position.copy(defaultCamPos);
-    camera.lookAt(0, 0, 0);
+    camera.lookAt(0, 0.8, 0);
 
     // Renderer Setup
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
@@ -941,11 +954,11 @@ window.onload = function () {
 
         // Adjust camera distance slightly on narrow mobile screens so everything fits
         if (w < 640) {
-            camera.position.z = 19.5;
+            camera.position.z = 14.5;
         } else if (w < 1024) {
-            camera.position.z = 15.8;
+            camera.position.z = 12.5;
         } else {
-            camera.position.z = 13.5;
+            camera.position.z = 11;
         }
 
         camera.updateProjectionMatrix();
