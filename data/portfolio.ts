@@ -2,7 +2,7 @@ export const portfolio = {
   name: "Rebecca Scribante",
   role: "Engineering & sustainable innovation",
   introduction:
-    "I’m a graduate in Energy Engineering. Patience, dedication, curiosity and an entrepreneurial spirit shape my mindset: I take on new challenges, am not afraid to learn from scratch, and stay committed until I reach my goals. I think in models, statistics and logical relationships, looking for patterns that make complex phenomena understandable. This has led me to numerical modelling, CFD, thermal modelling and battery behaviour. Lately, I’ve been exploring AI, Machine Learning and Data Science independently. I want to create value from the ground up and contribute to sustainable innovation alongside people who share ideas and challenge me to think differently.",
+    "I’m Rebecca. I explore how maths, real-world modelling and creative thinking can contribute to a more sustainable world.",
   specialties: ["Thermal modelling & CFD", "Battery systems", "Renewable energy"],
   navigation: [
     { label: "About", href: "#about" },
@@ -17,7 +17,7 @@ export const portfolio = {
     title: "What drives me",
     lead: "Understanding the world. Then finding a better way.",
     paragraphs: [
-      "I’m eager to challenge my knowledge and contribute to sustainable innovation. Curiosity and creativity drive me to turn ideas into projects and enjoy the whole process, from concept to realization.",
+      "I’m eager to challenge my knowledge and contribute to sustainable innovation. Curiosity, creativity and an entrepreneurial spirit drive me to turn ideas into projects and enjoy the whole process, from concept to realization.",
       "I have always been fascinated by how mathematics can describe the world. I naturally think in models, statistics and logical relationships, looking for patterns that make complex phenomena understandable. This has shaped my interest in numerical modelling and CFD, particularly thermal modelling and cooling system design, as well as the challenge of modelling battery behaviour.",
       "More recently, I have started independently exploring Artificial Intelligence, Machine Learning and Data Science. I enjoy discovering how mathematics, statistics and programming can turn ideas into practical solutions and make processes more efficient.",
     ],
