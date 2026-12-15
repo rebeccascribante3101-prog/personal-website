@@ -155,24 +155,6 @@ a:focus-visible {
   }
 }
 
-.sidebar-wave-equation {
-  position: absolute;
-  top: -1rem;
-  right: -0.5rem;
-  z-index: -1;
-  display: block;
-  width: min(82%, 16rem);
-  overflow: hidden;
-  pointer-events: none;
-  opacity: 0.22;
-}
-
-.sidebar-wave-equation img {
-  display: block;
-  width: 100%;
-  height: auto;
-}
-
 .sidebar {
   position: fixed;
   inset: 0 auto 0 0;
@@ -947,12 +929,6 @@ a:focus-visible {
     transform: none;
   }
 
-  .sidebar-wave-equation {
-    top: -0.7rem;
-    right: 0;
-    width: min(75%, 15rem);
-    opacity: 0.2;
-  }
 }
 
 @media (max-width: 560px) {

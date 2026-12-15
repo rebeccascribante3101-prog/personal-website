@@ -66,6 +66,13 @@ export function PortfolioContent() {
               >
                 Download CV <span aria-hidden="true">&nbsp;↓</span>
               </a>
+              <a
+                className="button"
+                download="Rebecca-Scribante-Strengthscope.pdf"
+                href="/projects/Rebecca_Scribante_Strengthscope_English.pdf"
+              >
+                Download Strengthscope <span aria-hidden="true">&nbsp;↓</span>
+              </a>
             </div>
           </ScrollReveal>
           <ScrollReveal className="hero-photo-reveal" delay={0.12}>

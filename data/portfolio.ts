@@ -2,7 +2,7 @@ export const portfolio = {
   name: "Rebecca Scribante",
   role: "Engineering & sustainable innovation",
   introduction:
-    "I’m Rebecca. I explore how maths, real-world modelling and creative thinking can contribute to a more sustainable world.",
+    "I’m a graduate in Energy Engineering. Patience, dedication, curiosity and an entrepreneurial spirit shape my mindset: I take on new challenges, am not afraid to learn from scratch, and stay committed until I reach my goals. I think in models, statistics and logical relationships, looking for patterns that make complex phenomena understandable. This has led me to numerical modelling, CFD, thermal modelling and battery behaviour. Lately, I’ve been exploring AI, Machine Learning and Data Science independently. I want to create value from the ground up and contribute to sustainable innovation alongside people who share ideas and challenge me to think differently.",
   specialties: ["Thermal modelling & CFD", "Battery systems", "Renewable energy"],
   navigation: [
     { label: "About", href: "#about" },
